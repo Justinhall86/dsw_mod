@@ -10,6 +10,12 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-11-29: lead frigate blockouts A/B, scale test (read-only; nothing installed)
+
+- New `gallery/vehicles/frigate_lead/` (README is the index): two blockouts of the owner's capital-ship concept (A: L = 1.6 W, 13.4 × 8.4 m; B: L = 2 W, 15.0 × 7.5 m; both 112 m² footprint, between the vanilla medians) against the 7 vanilla frigates: black silhouette and grey-value top-down lineups at one scale, game-camera thumbnails at closest/default/farthest zoom (camera constants from data.cdb; default-zoom mapping guessed), 3/4 views. Meshes: `blockouts/Thorvald_Lead_{A,B}.blend/.fbx`.
+- Decision rows added to `model_projects/thorvald/thorvald_frigate/HANDOFF.md` ("Redesign decisions (2026-11-29)"): lead design chosen, gold eagle rejected, colour deferred. Status: designed / blocked out / not tested in game.
+- No game, cdb, pak or model files touched; the installed Thorvald cruiser is unchanged. Undo: delete the folder, the HANDOFF subsection and the gallery index line.
+
 ## 2026-11-28: frigate reference renders (read-only; nothing installed)
 
 - New `gallery/vehicles/frigate_reference/` (README is the index): the 7 vanilla faction frigates (Kraken, Overlord, Cronos, Wraith, Altar, Monument, Folder Relay) + the current Thorvald cruiser, each from its shipped HMD and textures, all at in-game size (mesh × cdb scale) with the same camera and lighting. Per-ship sheets (3/4 front, 3/4 rear, top, RTS thumbnail), top-down and 3/4 lineups, data table. Finding: no frigate has a team-colour mask; faction colour is painted into the albedo.

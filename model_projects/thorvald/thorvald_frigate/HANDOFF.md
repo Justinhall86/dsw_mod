@@ -10,6 +10,18 @@ oxblood stripes, bone weathered plate, copper filigree, spine cannon. **House ru
 pre-existing game parts, no hand-modelled primitives.**
 
 ## Decision log
+
+### Redesign decisions (2026-11-29)
+
+The installed cruiser below is unchanged. Test renders: `gallery/vehicles/frigate_lead/`.
+
+| Date | Decision | Status |
+|---|---|---|
+| 2026-11-29 | **Lead frigate design chosen:** the owner's capital-ship design, restyled so it reads from above (top launch bay, forward colour field, sponsons, fins). The Signet, Crescent, Coffer, Chevron, Hammerhead, Manta and winged shapes are parked; the earlier realistic slab is rejected | designed / blocked out / not tested in game |
+| 2026-11-29 | **Gold eagle emblem rejected:** too close to an existing well-known emblem, and it reads as Corrino | designed / blocked out / not tested in game |
+| 2026-11-29 | **Colour still deferred:** orange clashes with the Fremen, purple with Vernius | designed / blocked out / not tested in game |
+
+### Earlier (cruiser) decisions
 - Three earlier folders attacked this ship: `thorvald_interceptor` (Wraith drum on 4 hulls),
   `thorvald_fighter` (Renegade copper recolour, keel fin removed), and this folder's v1-v6
   (hand-built dorsal kit - does not match the sheet and breaks the house rule; **deleted
