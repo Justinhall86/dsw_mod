@@ -10,6 +10,12 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-11-30: lead frigate A chosen and revised; rig 29 check (read-only; nothing installed)
+
+- Owner chose A over B. Revised A (`gallery/vehicles/frigate_lead/scripts/blockout_v2.py`, `blockouts/Thorvald_Lead_A2.blend/.fbx`): wing-like sponsons, two stubby barrels per side, nose-top panel only (#A0A0A0), fins flattened to 72°; same 112 m² footprint. Same tests re-run: sheets `05`–`08` in that folder. `10_render.py` and `20_sheets.py` take `--set/--tq` and `--v2`; the first-pass outputs are unchanged.
+- Rig check `gallery/vehicles/frigate_lead/RIG_CHECK.md`: rig 29 = B_ROOT + B_Body; clips only bob B_Body; its Death clip targets RIG_ROOT/RIG_Body (missing bones); no Spawn or AttackRange. Revised A can reuse it (skin to B_Body, Renegade bind, move MuzzleA–E and the reactor FX). Fallback: the Kraken rig 15 (same two bones, full clip set; needs a re-export against the Kraken bind).
+- Decision row added to `model_projects/thorvald/thorvald_frigate/HANDOFF.md`. No game, cdb, pak or model files touched.
+
 ## 2026-11-29: lead frigate blockouts A/B, scale test (read-only; nothing installed)
 
 - New `gallery/vehicles/frigate_lead/` (README is the index): two blockouts of the owner's capital-ship concept (A: L = 1.6 W, 13.4 × 8.4 m; B: L = 2 W, 15.0 × 7.5 m; both 112 m² footprint, between the vanilla medians) against the 7 vanilla frigates: black silhouette and grey-value top-down lineups at one scale, game-camera thumbnails at closest/default/farthest zoom (camera constants from data.cdb; default-zoom mapping guessed), 3/4 views. Meshes: `blockouts/Thorvald_Lead_{A,B}.blend/.fbx`.

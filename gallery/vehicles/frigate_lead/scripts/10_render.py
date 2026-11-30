@@ -1,7 +1,8 @@
 """Renders for the lead-frigate scale test. Vanilla frigates come from ../../frigate_reference/scripts/ships.py
 (the same loader, textures and cdb scales as the reference sheets); A and B are built by blockout.py.
 
-    FRIG_WORK=<scratch with fbx/> <bpy python> 10_render.py <out dir>
+    FRIG_WORK=<scratch with fbx/> <bpy python> 10_render.py <out dir> [--set A,B] [--tq A,B]
+    --set: the two blockouts in row 2 / after the vanilla ships (A, B, A2 = revised A); --tq: which get a 3/4 view.
 
 Writes into <out dir>:
   top_alpha.png / top_grey.png    one top-down scene, 7 vanilla in row 1, A and B in row 2, one ortho camera
@@ -17,8 +18,12 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 import ships as SH
 import blockout as BO
+import blockout_v2 as B2
 
 out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
+def _opt(flag, default):
+    return tuple(sys.argv[sys.argv.index(flag) + 1].split(',')) if flag in sys.argv else default
+SET = _opt('--set', ('A', 'B')); TQ = _opt('--tq', SET)
 BLK = json.load(open(os.path.join(HERE, '..', 'blockouts', 'blockouts.json')))
 VANILLA = [s for s in SH.SHIPS if s['key'] != 'Thorvald']
 PITCH_X = 18.0           # metres between ship centres in a row
@@ -66,6 +71,8 @@ def add_vanilla(s):
 
 def add_blockout(key):
     b = BLK[key]
+    if key == 'A2':
+        return B2.build_v2(b['target_L'], b['target_W'], name='LeadA2')
     return BO.build(b['target_L'], b['target_W'], name='Lead' + key)
 
 
@@ -75,7 +82,7 @@ def lineup(yaw=0.0, row_y=ROW_Y):
     for i, s in enumerate(VANILLA):
         at = ((i - 3) * PITCH_X, row_y / 2)
         place(add_vanilla(s), at, yaw); placed.append((s['key'], at))
-    for j, k in enumerate(('A', 'B')):
+    for j, k in enumerate(SET):
         at = ((j - 0.5) * PITCH_X * 1.5, -row_y / 2)
         place(add_blockout(k), at, yaw); placed.append((k, at))
     return placed
@@ -99,9 +106,9 @@ print('TOP_DONE', flush=True)
 # Turned -35 deg so the camera sees it three-quarter, as ships usually are in play.
 TILE = {'closest': (218, 170), 'default': (120, 90), 'farthest': (96, 72)}
 info = {}
-for key in [s['key'] for s in VANILLA] + ['A', 'B']:
+for key in [s['key'] for s in VANILLA] + list(SET):
     SH.reset()
-    objs = add_blockout(key) if key in ('A', 'B') else add_vanilla(next(s for s in VANILLA if s['key'] == key))
+    objs = add_blockout(key) if key in SET else add_vanilla(next(s for s in VANILLA if s['key'] == key))
     place(objs, (0, 0), -35.0)
     sc, cam = scene(1920, 1080)
     cam.data.type = 'PERSP'; cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = math.radians(60); cam.data.clip_end = 2000
@@ -123,7 +130,7 @@ json.dump(info, open(os.path.join(out, 'cam.json'), 'w'), indent=1)
 
 # ---------------------------------------------------------------- 3. 3/4 views of A and B at the default pitch
 dist, pitch = cam_at(ZOOMS['default'])
-for k in ('A', 'B'):
+for k in TQ:
     SH.reset()
     objs = add_blockout(k); place(objs, (0, 0), yaw=-35.0)
     pts = [v.co for o in objs for v in o.data.vertices]; zc = (min(p.z for p in pts) + max(p.z for p in pts)) / 2

@@ -4,9 +4,35 @@ Two blockouts of the owner's capital-ship concept (`concept_sketch.jpg`, `concep
 frigates, at in-game size. Shape and readability only: no textures and no final colour. Nothing was installed, and no game,
 cdb, pak or model file was changed. The installed Thorvald cruiser was not touched or shown.
 
-**Status: designed / blocked out / not tested in game.**
+**Status: designed / blocked out / not tested in game.** Revised A (second pass, below) is the current lead.
 
-## Files
+## Second pass (2026-11-30): A chosen, A revised
+
+**A chosen over B:** at game zoom the two are nearly indistinguishable, and A is closer to the vanilla frigate proportions.
+Revised A (`A2`, `scripts/blockout_v2.py`, `blockouts/Thorvald_Lead_A2.blend/.fbx`) keeps A's footprint (13.39 × 8.37 m = 112 m²), bay with rim,
+hover pods and engine cap. Changes:
+
+| # | Change | Why |
+|---|---|---|
+| 1 | Sponsons are now broad, flat, swept wing-like plates from the hull side to near the full width (hull narrowed 0.56 W → 0.44 W) | So it reads wide from above, not as a narrow hull with rails |
+| 2 | Two short, thick barrels per side at the wing tips (was three thin ones) | Three thin barrels read as insect legs in the silhouette |
+| 3 | Colour field is a panel on the top of the nose only, toned to #A0A0A0 (was the whole nose incl. its sides, #C8C8C8) | The bay should be the strongest contrast on the ship |
+| 4 | Fins canted 72° from vertical (was 42°) | So they read as flat tailplanes, not rocket fins |
+
+Height dropped from 4.95 to 3.69 m because the fins lie flatter. Sheets (same tests, same scale, same camera as the first pass):
+
+| File | What it is |
+|---|---|
+| `05_LINEUP_silhouette_v2.png` | Black top-down silhouettes: 7 vanilla, then original A and revised A |
+| `06_LINEUP_grey_v2.png` | The same in grey values |
+| `07_LINEUP_ingame_camera_v2.png` | Game-camera thumbnails at closest / default / farthest zoom, native pixels |
+| `08_tq_A_vs_revisedA.png` | 3/4 from the default-zoom pitch: original A (left), revised A (right) |
+| `views_v2/` | Raw renders and camera data |
+| `RIG_CHECK.md` | What rig 29 / the RenegadeFrigate animations need from a new mesh, and the fallback |
+
+Render: `10_render.py <out> --set A,A2 --tq A2`, then `20_sheets.py <out> . --v2`. Build: `02_build_v2.py blockouts`.
+
+## Files (first pass, A and B)
 
 | File | What it is |
 |---|---|

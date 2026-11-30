@@ -18,5 +18,16 @@
   "H": 4.71,
   "ratio_actual": 2.0,
   "tris": 5650
+ },
+ "A2": {
+  "ratio": 1.6,
+  "target_L": 13.39,
+  "target_W": 8.37,
+  "L": 13.39,
+  "W": 8.37,
+  "H": 3.69,
+  "ratio_actual": 1.6,
+  "tris": 5458,
+  "note": "revised A (2026-11-30), blockout_v2.py"
  }
 }
