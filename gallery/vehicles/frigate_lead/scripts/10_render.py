@@ -2,7 +2,7 @@
 (the same loader, textures and cdb scales as the reference sheets); A and B are built by blockout.py.
 
     FRIG_WORK=<scratch with fbx/> <bpy python> 10_render.py <out dir> [--set A,B] [--tq A,B]
-    --set: the two blockouts in row 2 / after the vanilla ships (A, B, A2 = revised A); --tq: which get a 3/4 view.
+    --set: the two blockouts in row 2 / after the vanilla ships (A, B, A2 = revised A, A3 = widened A); --tq: which get a 3/4 view.
 
 Writes into <out dir>:
   top_alpha.png / top_grey.png    one top-down scene, 7 vanilla in row 1, A and B in row 2, one ortho camera
@@ -73,6 +73,8 @@ def add_blockout(key):
     b = BLK[key]
     if key == 'A2':
         return B2.build_v2(b['target_L'], b['target_W'], name='LeadA2')
+    if key == 'A3':
+        return B2.build_v2(b['target_L'], b['target_W'], name='LeadA3', body_W=b['body_W'], hull_lift=b['hull_lift'])
     return BO.build(b['target_L'], b['target_W'], name='Lead' + key)
 
 

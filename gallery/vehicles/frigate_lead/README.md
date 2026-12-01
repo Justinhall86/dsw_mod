@@ -4,7 +4,28 @@ Two blockouts of the owner's capital-ship concept (`concept_sketch.jpg`, `concep
 frigates, at in-game size. Shape and readability only: no textures and no final colour. Nothing was installed, and no game,
 cdb, pak or model file was changed. The installed Thorvald cruiser was not touched or shown.
 
-**Status: designed / blocked out / not tested in game.** Revised A (second pass, below) is the current lead.
+**Status: designed / blocked out / not tested in game.** Widened A (third pass, below) is the current lead.
+
+## Third pass (2026-12-01): A widened to 10 m
+
+The 112 m² footprint lock is lifted so the sponsons can read as wings. Widened A (`A3`, `scripts/03_build_widened.py`,
+`blockouts/Thorvald_Lead_A3.blend/.fbx`; `blockout_v2.build_v2(..., body_W=8.37, hull_lift=0.6)`):
+
+- **Width 8.37 → 10.0 m** (about the Cronos's 10.4 m), length unchanged at 13.39 m (now 134 m²). **All of the extra width is in the wings**:
+  hull, bay, nose panel, pods, fins and engine cap keep revised A's sizes; each wing reaches about 0.8 m further out, to 3.5 m past the hull side.
+- **Hull top raised 0.6 m** (height 3.69 → 4.29 m; the wings stay where they were). Without it the wider ship looked flatter, like a toy plane in the 3/4 view;
+  with it the hull reads as a heavier body sitting above the wings. The bay, nose panel and fins move up with the deck.
+- Unchanged from revised A: two short gun stubs per side, nose panel, bay with light rim, flattened fins, hover pods, engine cap.
+
+| File | What it is |
+|---|---|
+| `09_LINEUP_silhouette_v3.png` | Black top-down silhouettes: 7 vanilla, then revised A and widened A |
+| `10_LINEUP_grey_v3.png` | The same in grey values |
+| `11_LINEUP_ingame_camera_v3.png` | Game-camera thumbnails at closest / default / farthest zoom, native pixels |
+| `12_tq_revisedA_vs_widenedA.png` | 3/4 from the default-zoom pitch: revised A (left), widened A (right) |
+| `views_v3/` | Raw renders and camera data |
+
+Render: `10_render.py <out> --set A2,A3 --tq A3`, then `20_sheets.py <out> . --v3`. Build: `03_build_widened.py blockouts`.
 
 ## Second pass (2026-11-30): A chosen, A revised
 

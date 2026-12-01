@@ -7,6 +7,10 @@
   4. fins     -> flattened outwards (72 deg from vertical, was 42) so they read as tailplanes, not rocket fins
 The hull is narrower (0.44 W, was 0.56 W) so the wings carry the width inside the same footprint.
 build_v2(L, W) has the same conventions as blockout.build(): nose -Y, width across X, sitting on z = 0.
+
+Widened A ("A3", 2026-12-01): build_v2(L, W, body_W=8.37, hull_lift=h). Hull, bay, pods and fins are sized from body_W
+(revised A's width); only the wings use W, so all the extra width goes into the wings. hull_lift raises the hull's top deck
+(and with it the bay, panel and fins) by h metres; the wings stay where they are.
 """
 import math
 import bmesh
@@ -32,13 +36,14 @@ def _slab(name, poly, z0, z1, material, bevel=0.0, segs=3):
     return o
 
 
-def build_v2(L, W, name='LeadA2'):
+def build_v2(L, W, name='LeadA2', body_W=None, hull_lift=0.0):
     objs = []
-    Wh = 0.44 * W
-    zb, zt = 1.6, 3.8
+    Bw = body_W or W                      # body sizing width (hull, bay, pods, fins)
+    Wh = 0.44 * Bw
+    zb, zt = 1.6, 3.8 + hull_lift
     pts = BO.plan_outline(L, Wh)
     yc = -0.5 * L + 0.38 * L
-    bay_len, bay_w, bay_y = 0.30 * L, 0.44 * 0.56 * W, 0.06 * L      # same absolute bay as A
+    bay_len, bay_w, bay_y = 0.30 * L, 0.44 * 0.56 * Bw, 0.06 * L      # same absolute bay as A
 
     # --- hull (as A, no side band)
     rings = [(zb, 0.86), (zb + 0.55, 1.0), (zt - 0.5, 1.0), (zt, 0.88)]
@@ -106,15 +111,15 @@ def build_v2(L, W, name='LeadA2'):
         for py in (-0.20 * L, 0.24 * L):
             bm = bmesh.new()
             bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
-            bmesh.ops.scale(bm, vec=Vector((0.12 * W, 0.10 * L, 0.75)), verts=bm.verts)
-            bmesh.ops.translate(bm, vec=Vector((sx * 0.25 * W, py, 1.55)), verts=bm.verts)
+            bmesh.ops.scale(bm, vec=Vector((0.12 * Bw, 0.10 * L, 0.75)), verts=bm.verts)
+            bmesh.ops.translate(bm, vec=Vector((sx * 0.25 * Bw, py, 1.55)), verts=bm.verts)
             objs.append(BO._obj(f'{name}_pod', bm, 'hull', smooth_angle=80))
 
     # --- rear fins, flattened outwards
     cant = math.radians(72)
     y_rear = -0.5 * L + 0.92 * L
     root_x = BO.width_at(pts, y_rear - 0.1 * L) * 0.88 - 0.25
-    span = min(0.36 * W, (W / 2 - root_x - 0.1) / math.sin(cant))
+    span = min(0.36 * Bw, (Bw / 2 - root_x - 0.1) / math.sin(cant))
     cr, ct, sweep = 0.20 * L, 0.10 * L, 0.10 * L
     for sgn in (1, -1):
         bm = bmesh.new()
