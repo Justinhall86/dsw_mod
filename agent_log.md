@@ -10,6 +10,12 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: tools/imagegen, OpenRouter image generation CLI (no game or mod files touched)
+
+- New `tools/imagegen/` (`imagegen.py`, README, requirements, `.gitignore` for `.env` and `output/`, `test_inputs/teal_panel_test.png`). Commands `gen`, `models`, `compare`; default model `meta/muse-image`.
+- The OpenRouter key was saved by the owner as a network secret for `openrouter.ai` on the cloud environment (the proxy injects it). It is not in the repo.
+- Tests on 2026-12-02: text-to-image $0.01, edit with reference $0.01, compare Muse + FLUX 3 Image Klein $0.018 (total $0.038). Error paths checked without spending.
+
 ## 2026-12-01: lead frigate A widened to 10 m (read-only; nothing installed)
 
 - Widened A (`gallery/vehicles/frigate_lead/scripts/03_build_widened.py`, `blockouts/Thorvald_Lead_A3.blend/.fbx`): 13.39 × 10.0 × 4.29 m; all extra width in the wings, hull top +0.6 m. `blockout_v2.build_v2` gained `body_W` and `hull_lift` (defaults reproduce revised A). Same tests re-run: sheets `09`–`12`.

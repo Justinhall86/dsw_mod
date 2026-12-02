@@ -1,0 +1,4 @@
+# never commit the key or generated images
+.env
+output/
+__pycache__/
