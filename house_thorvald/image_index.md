@@ -31,6 +31,7 @@ and Shiro Games logos, so keep them as reference only and do not publish them). 
 | `images/ref_hover_vehicle.png` | Supplied 2026-11-01 | grey flat-bodied hovering vehicle with side pods, in a dusty sky | **vehicle idea only**; not a Thorvald design | [units](units.md) |
 
 | `images/art_tracked_claw_vehicle.png` | Supplied | tracked industrial vehicle with a boxy cab, a claw arm and a rock-saw head, dark steel with rust trim | idea only; no name or role stated | [units](units.md) |
+| `images/thorvald_sigil.webp` | Supplied | "HOUSE THORVALD": a gold hammer sigil (horned head with a spiral, haft, pointed pommel) on a rust-red pennant | **canon house emblem** (owner, 2026-12-02); supersedes the gear-and-star | [art_direction](art_direction.md); vector: `thorvald_frigate_vertical/08_scripts/46_sigil.py` |
 
 ## Research files
 

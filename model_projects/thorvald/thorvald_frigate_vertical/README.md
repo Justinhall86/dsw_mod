@@ -1,4 +1,4 @@
-# Thorvald frigate, vertical concept: model v7.1 (surface pass + palette, emblem, short guns, 2026-12-02)
+# Thorvald frigate, vertical concept: model v7.2 (hammer sigil on a flat house-colour face; crest variants A/B, 2026-12-02)
 
 A tall, upright frigate built from the owner's vertical concept (`01_input/concept_vertical_clean.png`, the five-view sheet
 with antennas, domes and hatches removed) and parts of the vanilla frigates. **Not rigged, not exported to HMD, nothing
@@ -11,15 +11,26 @@ installed**; no game or mod data was changed. Status: designed / built / not tes
 | Model (one mesh, one material, textures packed) | `03_blender/Thorvald_FrigateV_baked.blend` |
 | FBX (static, unrigged; textures copied to `Thorvald_FrigateV.fbm/`) | `05_fbx_export/Thorvald_FrigateV.fbx` |
 | Textures, 1024 px, vanilla layout | `04_textures/Thorvald_FrigateV_Albedo.png`, `_MetallicGlossAOEmiss.png` (R metal, G gloss, B AO, A emissive), `_Normal.png` |
-| Live-material builds (before baking) | `03_blender/frigate_v7_1.blend` (current) and `frigate_v7.blend` (v7.0, `--` `08_scripts/specs/v7_0.json`), built by `42_build_v7.py`; `frigate_v1..v6.blend` (built by `40_build.py`) (+ `.json` with sizes and the parts list) |
-| Older baked sets (archived) | `_archive/v6_baked/`, `_archive/v7_0_baked/` (blend, textures, FBX) |
-| Sheets (current, v7.1) | `02_progress_photos/33_sheets_v7_1/` (same files); v7.1 baked previews, `palette_v7_1.png`, `closeup_emblem_guns.png` in `23_baked_v7_1/`. v7.0 sheets: `32_sheets_v7/`; v7 baked previews and `copper_variants.jpg` in `22_baked_v7/`; shading check in `16_v7_diag/`. v6 sheets: `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
+| Live-material builds (before baking) | `03_blender/frigate_v7_2.blend` (current, variant A), `frigate_v7_1.blend` and `frigate_v7.blend` (v7.0, `--` `08_scripts/specs/v7_0.json`), built by `42_build_v7.py`; `frigate_v1..v6.blend` (built by `40_build.py`) (+ `.json` with sizes and the parts list) |
+| Variant B (dark crest), baked | `03_blender/variant_B_dark_crest/` (build, baked blend, `textures/`, `fbx/`; spec `08_scripts/specs/v7_2_B_dark_crest.json`) |
+| Older baked sets (archived) | `_archive/v6_baked/`, `_archive/v7_0_baked/`, `_archive/v7_1_baked/` (blend, textures, FBX) |
+| Sheets (current, v7.2, A and B side by side) | `02_progress_photos/34_sheets_v7_2/`; v7.2 previews `24_v7_2/baked_A`, `baked_B`, sigil check `24_v7_2/sigil_redraw.png`. v7.1 sheets: `33_sheets_v7_1/` (same files); v7.1 baked previews, `palette_v7_1.png`, `closeup_emblem_guns.png` in `23_baked_v7_1/`. v7.0 sheets: `32_sheets_v7/`; v7 baked previews and `copper_variants.jpg` in `22_baked_v7/`; shading check in `16_v7_diag/`. v6 sheets: `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
 | Iterations | `02_progress_photos/10_v1` … `15_v6`, `20_baked` (v5), `21_baked_v6`; v5 sheets in `30_sheets/` (each has `vs_concept.jpg`) |
 | Donor survey | `02_progress_photos/00_donor_survey/` (island maps, UV-over-albedo sheets, `parts_sheet.png` = every usable part, textured) |
 
-Size 5.45 × 6.57 × 10.66 m (W × L × H) at in-game size; 5,746 triangles (v7.0: 5,257); 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
+Size 5.45 × 6.57 × 10.66 m (W × L × H) at in-game size; 5,460 triangles (v7.1: 5,746; v7.0: 5,257); 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
 the height difference is v6's chin cone, removed in v7; the hull itself is unchanged in outline.)
 For comparison: Monument 7.4 × 9.7 × 11.0 m, Folder Relay 6.3 × 6.3 × 10.8 m.
+
+## v7.2 (2026-12-02; owner's notes on v7.1, guns kept)
+
+| Change | Detail |
+|---|---|
+| Emblem | the **hammer sigil** (`house_thorvald/images/thorvald_sigil.webp`), now canon in `house_thorvald/art_direction.md` (gear-and-star superseded). Redrawn as vectors in `46_sigil.py`; the model uses style `simple` (the spiral as one bold hook) because the original's spiral is gone below ~20 px; at default zoom only the hammer outline reads. Painted dark gunmetal (#23201C) on the plate, raised 1.5 cm, no glow. SPEC `emblem`, `sigil_style`, `sigil_h`, `emblem_colour` |
+| Face | no glow: the glass is now a **flat plate in the house copper** (#B26E3C) inside the kept frame, like the vanilla frigates' colour fields, with **grey accent lines** (#8E9196): an inset outline and two bars each side of the haft. SPEC `face` (`flat` / `glass`), `accent_lines` |
+| Crest variants | **A** (built, main files): copper crest, as v7.1. **B** (`03_blender/variant_B_dark_crest/`): crest top oxblood (#652929), a bright copper (#D8894A) band round the crest sides, bright copper figure-8 rims and frame top. Both are in the game-camera lineup (`34_sheets_v7_2/03_LINEUP_ingame_camera.png`). SPEC `crest_style`, `trim`, `frame_copper` |
+| Guns, everything else | as v7.1 |
+| Scripts | `50_bake.py` takes an optional output folder (variant bakes); `61_sheets.py --b <preview dir> <label>` puts a second ship (key TV2) in every sheet |
 
 ## v7.1 (2026-12-02, same builder; owner's notes on v7)
 
@@ -114,7 +125,8 @@ sheared back 0.7 m and up 0.2 m. Side backplates (Overlord #11) behind the housi
 - **By-eye colours (v7.1):** copper-bronze #BF8A50 is my pick; ember #E87024 and oxblood #652929 reuse existing Thorvald values. Each is one constant at the top of `42_build_v7.py`.
 - **Kitbash vs modelled:** v7 has no vanilla parts left. If you want vanilla texture detail back, the next step would be vanilla
   greebles (vents, hatches) on the plain lower hull, not the old housings.
-- **Emblem:** the canon gear-and-star (v7.1). `images/thorvald_sigil.webp` shows a different hammer-and-swirl mark; if that is the newer emblem, say so.
+- **Crest colour:** A (copper) or B (oxblood crest, bright copper band and trim); see the game-camera lineup.
+- **Emblem colour on the plate:** dark gunmetal; `emblem_colour` oxblood or bronze are one switch away.
 
 ## Next steps (in order of value)
 

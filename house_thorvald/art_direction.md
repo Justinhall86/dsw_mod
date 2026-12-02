@@ -24,8 +24,8 @@ side by side on a warm backdrop. Origin not stated in the message that supplied 
 - **Wide conical hat** (kasa-like), dark, with a thin rust-orange band along the brim line.
 - **Faceless.** The face is covered by a black mask or hood up to the eyes, with a high collar. No face shows on any unit.
 - **Layered dark armour:** shoulder plates with raised rivets, a chest plate, overlapping lamellar-style plates on the torso, a belt with a buckle.
-- **Copper gear-and-star medallion** on the chest and shoulders, and the shield carries the same emblem. This is the strongest
-  candidate for a house sigil. It is not canon yet.
+- **Copper gear-and-star medallion** on the chest and shoulders, and the shield carries the same emblem. Superseded as the house sigil by the
+  hammer sigil (see "Emblem"); the medallions should carry the hammer.
 - **Rust-brown cloth:** wraps on the upper arms, and a knee-length rust-brown skirt or apron with a patterned hem band over dark trousers.
 - **Tall black boots** with rust-tinted edges.
 
@@ -55,11 +55,20 @@ the infantry, if the rust and the trim are aligned. The sheet's trim is hotter a
   - Adjutant Nobru: a long black coat with gold-trimmed shoulders and a holstered pistol.
 - The portrait screens use a near-black navy background with a rust-red banner and copper and gold borders.
 
-## Emblem (canon)
-- A copper gear ring with a star inside it, shown on a rust-red pennant banner with a pointed bottom. It appears on the councillor banner, the Codex, the
-  faction icon (rust-red), the leader's coat and the infantry's chest, shoulders and shield.
+## Emblem (canon: the hammer sigil, owner 2026-12-02)
+- **The hammer sigil** in [images/thorvald_sigil.webp](images/thorvald_sigil.webp): a gold hammer on a rust-red pennant banner with a pointed bottom.
+  A wide head with up-swept horns and a concave top edge, a notched underside, a straight haft and a pointed pommel; a spiral is cut into the head,
+  entering from the top edge.
+- **Vector version:** `model_projects/thorvald/thorvald_frigate_vertical/08_scripts/46_sigil.py` (styles `full`, `simple` = bold one-turn spiral,
+  `plain` = outline only). At game zoom the spiral is too fine: at ~20 px only a bold ring survives, at ~10 px only the hammer outline. Use
+  `simple` on models; `plain` where the emblem is under about 15 px. Check sheet: `.../02_progress_photos/24_v7_2/sigil_redraw.png`.
+- On a model it is painted onto a colour field, not lit (the way the vanilla frigates carry their emblems): first used on the vertical frigate v7.2
+  (dark gunmetal hammer on a house-copper plate).
 - It must not look like Ginaz's crossed rapiers. Ginaz's emblem rules say the house emblem is crossed rapiers over waves.
-- On models, keep it a small embroidered or stamped patch, not a large print. The same motif can go on the Frigate's hull as a decal.
+- On infantry, keep it a small embroidered or stamped patch, not a large print.
+- **Superseded:** the copper gear ring with a star inside it (councillor banner, Codex, the infantry sheet's medallions). It was this page's canon
+  until 2026-12-02 and was used on the vertical frigate v7.1. Existing art that still shows it (banner, medallions, `units.md`, `heroes.md`) is
+  out of date; `todo.md` already tracks "update the emblem on all the soldiers/buildings".
 
 ## Silhouette and readability
 - The conical hat is the most readable shape at RTS distance. It must survive the squint test at small size.

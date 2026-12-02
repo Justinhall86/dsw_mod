@@ -47,6 +47,8 @@ GUN_D = srgb2lin(0x23201C)             # gunmetal, dark end
 EMBER = srgb2lin(0xE87024)             # ember orange "hot" (blade fire, pinstripe): the value the Thorvald infantry recolour uses
 OXBLOOD = srgb2lin(0x652929)           # oxblood accents: the value the Thorvald ship/frigate builders use (linear 0.130, 0.022, 0.022)
 BRONZE = srgb2lin(0xBF8A50)            # copper-bronze (gear emblem, trim): picked by eye, a yellower, lighter metal than the house copper
+CU_BRIGHT = srgb2lin(0xD8894A)         # bright copper trim (variant B): the house copper lifted
+GREY = srgb2lin(0x8E9196)              # grey accent lines on the face
 SPEC = {
     "hull_obj": os.path.join(PROJ, "03_blender", "hull", "body_hull.obj"),
     "hull_tris": 360, "planar_deg": 6, "crest_back": 0.7, "crest_up": 0.2, "crest_from_z": 7.3,
@@ -60,7 +62,13 @@ SPEC = {
     "panel_frame_w": 0.2, "panel_frame_h": 0.12, "panel_recess": 0.04, "panel_simplify": 0.035,
     "glass_centre": 0.6, "glass_edge": 0.5, "glass_glow": [0.85, 0.08], "frame_copper": False,   # glass: ember glow at the centre, oxblood at the frame
     "palette": "v7.1",                 # "v7.0": everything copper (glass, emblem, rims), dark gunmetal recess
-    "emblem": "gear_star",             # canon house emblem (art_direction.md); "triangles" = v7.0
+    "emblem": "hammer",                # hammer sigil (thorvald_sigil.webp, canon from v7.2); "gear_star" = v7.1, "triangles" = v7.0
+    "sigil_style": "simple", "sigil_h": 1.65,    # 46_sigil.py styles: full | simple | plain
+    "face": "flat",                    # flat: a flat plate in house colour, emblem painted on, no glow (v7.2); glass: v7.0/v7.1 glowing glass
+    "emblem_colour": "gunmetal",       # flat face: gunmetal | oxblood | bronze
+    "accent_lines": True,              # flat face: a few grey lines (an inset outline and two bars)
+    "crest_style": "copper",           # copper: crest top copper (A); dark: crest top oxblood, crest side band bright copper (B)
+    "trim": "bronze",                  # bronze | bright_copper: figure-8 rims (and the frame top when frame_copper)
     "gear_teeth": 10, "gear_r": 0.7,
     "emblem_h": 1.15, "emblem_raise": 0.015, "emblem_drop": 0.0,
     # cannons
@@ -291,7 +299,7 @@ bpy.ops.object.modifier_apply(modifier=tr.name)
 # copper colour mass: whole plates. (1) the plates under each figure-8 (rays from the side over its area), (2) big upward crest plates
 pid = me.attributes["plate_id"]
 bvh = BVHTree.FromObject(hull, bpy.context.evaluated_depsgraph_get())
-copper = set(); hitcount = {}; ns = 0
+copper = set(); crest = set(); band = set(); hitcount = {}; ns = 0
 R8, d8 = SPEC["c8_R"], SPEC["c8_R"] * SPEC["c8_spacing"] / 2
 for f_ in np.linspace(-R8, R8, 9):
     for u_ in np.linspace(-(d8 + R8), d8 + R8, 13):
@@ -309,13 +317,24 @@ cc = SPEC.get("copper_crest")
 if cc:
     for r in range(NR):
         if rn[r].z > cc["min_nz"] and cent[r].z > cc["z_frac"] * max(v.co.z for v in me.vertices) and area[r] > cc["min_area"]:
-            copper.add(r)
+            crest.add(r)
+ztop = max(v.co.z for v in me.vertices)
+for r in range(NR):                                          # crest side band: steep plates around the crest (variant B's bright copper)
+    if r not in crest and cent[r].z > SPEC.get("band_z_frac", 0.8) * ztop and rn[r].z < cc["min_nz"] and area[r] > 0.25:
+        band.add(r)
+if SPEC["crest_style"] == "copper":
+    copper |= crest
 print("copper plates:", sorted(copper), "hits under the 8:", hitcount, flush=True)
 rng = random.Random(7); pval = [1.0 + rng.uniform(-1, 1) * SPEC["plate_variation"] for _ in range(NR)]
 pa = me.color_attributes.new("plate", "FLOAT_COLOR", "FACE")
 for i in range(len(me.polygons)):
-    r = pid.data[i].value; cu = 1.0 if r in copper else 0.0
-    pa.data[i].color = (pval[r], cu, 0.0, 1.0)
+    r = pid.data[i].value; cu = 1.0 if r in copper else 0.0; ox = 0.0; v_ = pval[r]
+    if SPEC["crest_style"] == "dark":
+        if r in crest:
+            ox = 1.0
+        elif r in band:
+            cu = 1.0; v_ *= 1.3                              # bright copper band round the dark crest
+    pa.data[i].color = (v_, cu, ox, 1.0)
 
 # ------------------------------------------------------------------ hull material: gunmetal / copper, soft top light
 hm = bpy.data.materials.new("HullPaint"); nt = hm.node_tree; b = nt.nodes["Principled BSDF"]
@@ -328,6 +347,9 @@ def ramp(lo, hi):
 g_r = ramp(GUN_D, [c * SPEC["top_light"] for c in GUN]); c_r = ramp([c * 0.55 for c in COPPER], [min(1, c * 1.15) for c in COPPER])
 mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; nt.links.new(sep.outputs["Green"], mix.inputs["Factor"])
 nt.links.new(g_r.outputs["Result"], mix.inputs["A"]); nt.links.new(c_r.outputs["Result"], mix.inputs["B"])
+o_r = ramp([c * 0.7 for c in OXBLOOD], [min(1, c * 1.25) for c in OXBLOOD])      # oxblood plates (dark crest)
+mixo = nt.nodes.new("ShaderNodeMix"); mixo.data_type = "RGBA"; nt.links.new(sep.outputs["Blue"], mixo.inputs["Factor"])
+nt.links.new(mix.outputs["Result"], mixo.inputs["A"]); nt.links.new(o_r.outputs["Result"], mixo.inputs["B"]); mix = mixo
 mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1.0
 nt.links.new(mix.outputs["Result"], mul.inputs["A"]); nt.links.new(sep.outputs["Red"], mul.inputs["B"])
 nt.links.new(mul.outputs["Result"], b.inputs["Base Color"])
@@ -341,6 +363,11 @@ M_GUN = material("Gunmetal", [c * 5.0 for c in GUN], metal=0.7, rough=0.38)     
 M_GUN_D = material("GunmetalDark", GUN_D, metal=0.6, rough=0.45)
 V71 = SPEC["palette"] == "v7.1"
 M_CU = material("BronzeTrim", BRONZE, metal=0.75, rough=0.4) if V71 else material("CopperTrim", COPPER, metal=0.7, rough=0.45)
+if SPEC["trim"] == "bright_copper":
+    M_CU = material("BrightCopperTrim", CU_BRIGHT, metal=0.75, rough=0.38)
+M_FACE = material("FacePlate", COPPER, metal=0.3, rough=0.55)                       # flat face: house colour, painted, no glow
+M_EMBF = material("EmblemPaint", {"gunmetal": GUN_D, "oxblood": OXBLOOD, "bronze": BRONZE}[SPEC["emblem_colour"]], metal=0.4, rough=0.5)
+M_GREY = material("AccentGrey", GREY, metal=0.5, rough=0.45)
 M_OX = material("Oxblood", OXBLOOD, metal=0.35, rough=0.5)
 M_BORE = material("Bore", [0.004, 0.004, 0.004], metal=0.0, rough=0.8)
 M_GLASS = bpy.data.materials.new("PanelGlass")
@@ -420,6 +447,9 @@ ges = gnt.nodes.new("ShaderNodeMapRange"); ges.inputs["To Min"].default_value = 
 gnt.links.new(gs.outputs["X"], ges.inputs["Value"]); gnt.links.new(ges.outputs[0], gb.inputs["Emission Strength"])
 gb.inputs["Roughness"].default_value = 0.12; gb.inputs["Coat Weight"].default_value = 1.0 if "Coat Weight" in gb.inputs else 0; gb.inputs["Metallic"].default_value = 0.0
 parts.append(("PanelGlass", "modelled", "-", "flat glass, house copper, glow strongest at the centre"))
+if SPEC["face"] == "flat":                                    # v7.2: a flat plate in house colour, like the vanilla frigates' colour fields
+    glass.name = "PanelPlate"; glass.data.materials[0] = M_FACE
+    parts[-1] = ("PanelPlate", "modelled", "-", "flat plate in the house copper inside the frame, emblem painted on, no glow")
 # emblem, raised a little off the glass. gear_star = the canon house emblem (art_direction.md: a gear ring with a star inside);
 # triangles = v7.0's three-part triangle (dropped: too close to a well-known existing emblem)
 bme = bmesh.new(); ec = np.array([(glass2[:, 0].min() + glass2[:, 0].max()) / 2, glass2.mean(0)[1] - SPEC["emblem_drop"]])
@@ -435,7 +465,26 @@ def prism(poly_top, poly_bot):
     return t, b_
 
 
-if SPEC["emblem"] == "gear_star":
+if SPEC["emblem"] == "hammer":
+    import importlib.util
+    _sp = importlib.util.spec_from_file_location("sigil", os.path.join(HERE, "46_sigil.py")); SG = importlib.util.module_from_spec(_sp)
+    _sp.loader.exec_module(SG)
+    from mathutils.geometry import tessellate_polygon
+    sp = SG.sigil(SPEC["sigil_style"]).simplify(SPEC.get("sigil_simplify", 0.006)); hs = SPEC["sigil_h"]   # fewer points: tri budget
+    for g in (list(sp.geoms) if hasattr(sp, "geoms") else [sp]):
+        loops = [np.array(g.exterior.coords[:-1]) * hs + ec] + [np.array(h_.coords[:-1]) * hs + ec for h_ in g.interiors]
+        tops = []
+        for lp in loops:
+            t_, _ = prism(lp, lp); tops += t_
+        tris = tessellate_polygon([[Vector((p_[0], p_[1], 0.0)) for p_ in lp] for lp in loops])
+        for tri in tris:
+            try:
+                bme.faces.new([tops[k] for k in tri])
+            except ValueError:
+                pass
+    emb_desc = f"hammer sigil (thorvald_sigil.webp, 46_sigil.py style '{SPEC['sigil_style']}'), " + \
+               ("painted " + SPEC["emblem_colour"] + " on the house-colour plate, no glow" if SPEC["face"] == "flat" else "emissive")
+elif SPEC["emblem"] == "gear_star":
     Rg, N_t = SPEC["gear_r"], SPEC["gear_teeth"]; Rr, Rt, Ri = Rg * 0.80, Rg, Rg * 0.60   # root, tooth tip, ring inside
     M_ = N_t * 8; outer, inner = [], []
     for j in range(M_):
@@ -468,7 +517,26 @@ for f in bme.faces:                                                 # outward: a
     want = PN if abs(f.normal.dot(PN)) > 0.7 else out
     if f.normal.dot(want) < 0:
         f.normal_flip()
-emb = new_obj("Emblem", bme, [M_EMB]); smooth_by_angle(emb.data, 30)
+emb = new_obj("Emblem", bme, [M_EMBF if SPEC["face"] == "flat" else M_EMB]); smooth_by_angle(emb.data, 30)
+if SPEC["face"] == "flat" and SPEC["accent_lines"]:          # a few grey accent lines: an inset outline and two bars beside the haft
+    bml_ = bmesh.new(); hz = 0.006
+    def strip(loop_a, loop_b, closed=True):
+        A_ = [bml_.verts.new(P3(p_[0], p_[1], hz)) for p_ in loop_a]; B_ = [bml_.verts.new(P3(p_[0], p_[1], hz)) for p_ in loop_b]
+        k_ = len(A_)
+        for i in range(k_ if closed else k_ - 1):
+            bml_.faces.new((A_[i], A_[(i + 1) % k_], B_[(i + 1) % k_], B_[i]))
+    strip(offset_poly(glass2, -0.11), offset_poly(glass2, -0.16))
+    yb = ec[1] - SPEC["sigil_h"] * 0.33
+    for sx in (1, -1):
+        x0, x1 = ec[0] + sx * 0.3, ec[0] + sx * 0.78
+        strip([(x0, yb), (x1, yb)], [(x0, yb - 0.06), (x1, yb - 0.06)], closed=False)
+        strip([(x0, yb - 0.13), (x1 - sx * 0.12, yb - 0.13)], [(x0, yb - 0.19), (x1 - sx * 0.12, yb - 0.19)], closed=False)
+    bml_.normal_update()
+    for f in bml_.faces:
+        if f.normal.dot(PN) < 0:
+            f.normal_flip()
+    acc = new_obj("FaceAccents", bml_, [M_GREY]); smooth_by_angle(acc.data, 179)
+    parts.append(("FaceAccents", "modelled", "-", "grey accent lines on the face: an inset outline and two bars each side of the haft"))
 parts.append(("Emblem", "modelled", "-", emb_desc))
 
 

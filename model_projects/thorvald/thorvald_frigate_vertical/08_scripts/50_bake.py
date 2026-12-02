@@ -1,6 +1,6 @@
 """Bake the built frigate into ONE mesh with ONE material and a vanilla-style texture set, then export FBX.
 
-    <bpy python> 50_bake.py -- <built.blend> <out.blend> [size=1024]
+    <bpy python> 50_bake.py -- <built.blend> <out.blend> [size=1024] [variant out dir]
 
 Writes 04_textures/Thorvald_FrigateV_{Albedo,MetallicGlossAOEmiss,Normal}.png (vanilla frigate layout: MGAO = R metallic,
 G gloss, B ambient occlusion, A emissive mask), the baked .blend (textures packed), 05_fbx_export/Thorvald_FrigateV.fbx
@@ -16,7 +16,9 @@ bpy.ops.wm.open_mainfile(filepath=SRC)
 sc = bpy.context.scene
 sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 32
 sc.render.bake.margin = 8
-TEX = os.path.join(PROJ, "04_textures"); os.makedirs(TEX, exist_ok=True)
+# optional 4th argument: an output folder for a variant (textures, FBX and nothing else go there instead of 04_textures / 05_fbx_export)
+VAR = os.path.abspath(argv[3]) if len(argv) > 3 else None
+TEX = os.path.join(VAR, "textures") if VAR else os.path.join(PROJ, "04_textures"); os.makedirs(TEX, exist_ok=True)
 
 # 1) every image texture in a donor material reads that donor's own UVs explicitly (the join merges UV layers)
 objs = [o for o in bpy.data.objects if o.type == "MESH"]
@@ -180,7 +182,7 @@ for img in [i for i in bpy.data.images if i.name.startswith("bake_")]:
     bpy.data.images.remove(img)
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
-fbx = os.path.join(PROJ, "05_fbx_export", "Thorvald_FrigateV.fbx"); os.makedirs(os.path.dirname(fbx), exist_ok=True)
+fbx = os.path.join(VAR, "fbx", "Thorvald_FrigateV.fbx") if VAR else os.path.join(PROJ, "05_fbx_export", "Thorvald_FrigateV.fbx"); os.makedirs(os.path.dirname(fbx), exist_ok=True)
 bpy.ops.object.select_all(action="DESELECT"); ship.select_set(True)
 bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, apply_unit_scale=True, path_mode="COPY", embed_textures=False)
 vs = [v.co for v in ship.data.vertices]

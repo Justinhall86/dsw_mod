@@ -10,6 +10,11 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: vertical Thorvald frigate v7.2 + canon emblem change (nothing installed)
+
+- `house_thorvald/art_direction.md`: the hammer sigil (`images/thorvald_sigil.webp`) is the canon emblem, the gear-and-star is superseded (owner). `image_index.md`: row for the sigil. Other docs (`units.md`, `heroes.md`, `faction_design.md`, the banner row) still mention gear-and-star.
+- `thorvald_frigate_vertical`: `46_sigil.py` (vector sigil, styles full/simple/plain, game-zoom check); `42_build_v7.py`: flat house-copper face with the hammer painted on and grey accent lines (no glow), `crest_style`/`trim` for variant B (oxblood crest, bright copper band and trim). Main files = A (copper crest); B in `03_blender/variant_B_dark_crest/`. v7.1 bake archived in `_archive/v7_1_baked/`. `50_bake.py` optional variant output folder; `61_sheets.py --b` for a second ship. Sheets `02_progress_photos/34_sheets_v7_2/`. HANDOFF row added. shapely installed in the scratch Blender venv (not a repo dependency).
+
 ## 2026-12-02: vertical Thorvald frigate v7.1 (nothing installed)
 
 - `42_build_v7.py`: SPEC `palette` (v7.1: copper-bronze #BF8A50 picked by eye, ember #E87024 and oxblood #652929 reused from the Thorvald infantry and ship palettes), `emblem` (canon gear-and-star from `house_thorvald/art_direction.md`; the three-triangle mark dropped), short stubby barrels. `specs/v7_0.json` rebuilds v7.0. Build `03_blender/frigate_v7_1.blend`; baked set and FBX replaced (v7.0's archived in `_archive/v7_0_baked/`). Sheets `02_progress_photos/33_sheets_v7_1/`. HANDOFF row added.
