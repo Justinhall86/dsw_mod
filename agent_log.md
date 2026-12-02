@@ -10,6 +10,10 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: vertical Thorvald frigate v7.1 (nothing installed)
+
+- `42_build_v7.py`: SPEC `palette` (v7.1: copper-bronze #BF8A50 picked by eye, ember #E87024 and oxblood #652929 reused from the Thorvald infantry and ship palettes), `emblem` (canon gear-and-star from `house_thorvald/art_direction.md`; the three-triangle mark dropped), short stubby barrels. `specs/v7_0.json` rebuilds v7.0. Build `03_blender/frigate_v7_1.blend`; baked set and FBX replaced (v7.0's archived in `_archive/v7_0_baked/`). Sheets `02_progress_photos/33_sheets_v7_1/`. HANDOFF row added.
+
 ## 2026-12-02: vertical Thorvald frigate v7, surface pass (nothing installed; no game or mod data touched)
 
 - New builder `thorvald_frigate_vertical/08_scripts/42_build_v7.py` (v6's `40_build.py` unchanged): same hull outline; plates with soft bevels on seams only; modelled recessed copper glass panel in a gunmetal frame, emblem as geometry; figure-8 cannon housings with clean barrels; round blue lenses; spindly lower parts and all vanilla parts removed. Colours: faction colour 0xB26E3C (data.cdb `Thorvald` `color`), gunmetal from `house_thorvald/art_direction.md`. 5,257 tris, 5.45 x 6.57 x 10.66 m.

@@ -43,6 +43,10 @@ def srgb2lin(h):
 COPPER = srgb2lin(0xB26E3C)            # House Thorvald faction colour (data.cdb)
 GUN = srgb2lin(0x2B2721)               # gunmetal, light end (art_direction.md)
 GUN_D = srgb2lin(0x23201C)             # gunmetal, dark end
+# v7.1 (owner 2026-12-02): oxblood and the art direction's "by eye" colours are intended parts of the palette.
+EMBER = srgb2lin(0xE87024)             # ember orange "hot" (blade fire, pinstripe): the value the Thorvald infantry recolour uses
+OXBLOOD = srgb2lin(0x652929)           # oxblood accents: the value the Thorvald ship/frigate builders use (linear 0.130, 0.022, 0.022)
+BRONZE = srgb2lin(0xBF8A50)            # copper-bronze (gear emblem, trim): picked by eye, a yellower, lighter metal than the house copper
 SPEC = {
     "hull_obj": os.path.join(PROJ, "03_blender", "hull", "body_hull.obj"),
     "hull_tris": 360, "planar_deg": 6, "crest_back": 0.7, "crest_up": 0.2, "crest_from_z": 7.3,
@@ -54,11 +58,14 @@ SPEC = {
     "copper_crest": {"min_nz": 0.6, "z_frac": 0.86, "min_area": 0.5},   # big upward plates on the crest are copper
     # panel (hexagon from the concept's front view)
     "panel_frame_w": 0.2, "panel_frame_h": 0.12, "panel_recess": 0.04, "panel_simplify": 0.035,
-    "glass_centre": 0.6, "glass_edge": 0.07, "glass_glow": [0.85, 0.08], "frame_copper": False,   # deep copper glass, glow fades to the frame
+    "glass_centre": 0.6, "glass_edge": 0.5, "glass_glow": [0.85, 0.08], "frame_copper": False,   # glass: ember glow at the centre, oxblood at the frame
+    "palette": "v7.1",                 # "v7.0": everything copper (glass, emblem, rims), dark gunmetal recess
+    "emblem": "gear_star",             # canon house emblem (art_direction.md); "triangles" = v7.0
+    "gear_teeth": 10, "gear_r": 0.7,
     "emblem_h": 1.15, "emblem_raise": 0.015, "emblem_drop": 0.0,
     # cannons
     "c8_R": 1.05, "c8_spacing": 1.8, "c8_z": 5.45, "c8_y": 0.15, "c8_t": 0.18, "c8_rim": 0.13, "c8_recess": 0.05,
-    "fillet_r": 0.35, "drum_r": 0.5, "drum_h": 0.32, "barrel_r": 0.27, "barrel_len": 2.6, "sleeve_len": 0.42,
+    "fillet_r": 0.35, "drum_r": 0.5, "drum_h": 0.5, "barrel_r": 0.36, "barrel_len": 1.25, "sleeve_len": 0.34,   # short stubby barrels (v7.0: 0.32 / 0.27 / 2.6 / 0.42)
     # lights
     "lights": [[0.32, 2.55]], "light_r": 0.24,
 }
@@ -332,10 +339,13 @@ me.materials.append(hm)
 
 M_GUN = material("Gunmetal", [c * 5.0 for c in GUN], metal=0.7, rough=0.38)          # parts: a step lighter than the hull
 M_GUN_D = material("GunmetalDark", GUN_D, metal=0.6, rough=0.45)
-M_CU = material("CopperTrim", COPPER, metal=0.7, rough=0.45)
+V71 = SPEC["palette"] == "v7.1"
+M_CU = material("BronzeTrim", BRONZE, metal=0.75, rough=0.4) if V71 else material("CopperTrim", COPPER, metal=0.7, rough=0.45)
+M_OX = material("Oxblood", OXBLOOD, metal=0.35, rough=0.5)
 M_BORE = material("Bore", [0.004, 0.004, 0.004], metal=0.0, rough=0.8)
 M_GLASS = bpy.data.materials.new("PanelGlass")
-M_EMB = material("Emblem", [min(1, c * 1.7) for c in COPPER], metal=0.0, rough=0.3, emit=[min(1, c * 1.7) for c in COPPER], strength=3.0)
+_ec = [min(1, c * 1.35) for c in BRONZE] if V71 else [min(1, c * 1.7) for c in COPPER]
+M_EMB = material("Emblem", _ec, metal=0.0, rough=0.3, emit=_ec, strength=3.0)
 M_BLUE = material("BlueLight", [0.10, 0.45, 1.0], metal=0.0, rough=0.2, emit=[0.10, 0.45, 1.0], strength=3.0)
 parts = []
 
@@ -401,26 +411,65 @@ glass = new_obj("PanelGlass", bmg, [M_GLASS]); smooth_by_angle(glass.data, 179)
 gnt = M_GLASS.node_tree; gb = gnt.nodes["Principled BSDF"]
 guv = gnt.nodes.new("ShaderNodeAttribute"); guv.attribute_name = "glassgrad"; gs = gnt.nodes.new("ShaderNodeSeparateXYZ"); gnt.links.new(guv.outputs["Vector"], gs.inputs[0])
 gr = gnt.nodes.new("ShaderNodeMix"); gr.data_type = "RGBA"
-gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in COPPER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in COPPER])
+if V71:
+    gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in EMBER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in OXBLOOD])
+else:
+    gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in COPPER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in COPPER])
 gnt.links.new(gs.outputs["X"], gr.inputs["Factor"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Base Color"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Emission Color"])
 ges = gnt.nodes.new("ShaderNodeMapRange"); ges.inputs["To Min"].default_value = SPEC["glass_glow"][0]; ges.inputs["To Max"].default_value = SPEC["glass_glow"][1]
 gnt.links.new(gs.outputs["X"], ges.inputs["Value"]); gnt.links.new(ges.outputs[0], gb.inputs["Emission Strength"])
 gb.inputs["Roughness"].default_value = 0.12; gb.inputs["Coat Weight"].default_value = 1.0 if "Coat Weight" in gb.inputs else 0; gb.inputs["Metallic"].default_value = 0.0
 parts.append(("PanelGlass", "modelled", "-", "flat glass, house copper, glow strongest at the centre"))
-# emblem: three triangles (the concept's three-part triangle), raised a little off the glass
-bme = bmesh.new(); H_e = SPEC["emblem_h"]; W_e = H_e * 1.155; ec = np.array([(glass2[:, 0].min() + glass2[:, 0].max()) / 2, glass2.mean(0)[1] - SPEC["emblem_drop"] + 0.04])
-A = ec + np.array([0, H_e * 2 / 3]); B = ec + np.array([-W_e / 2, -H_e / 3]); C = ec + np.array([W_e / 2, -H_e / 3])
-mid = lambda p, q: (p + q) / 2
-for tri in ((A, mid(A, B), mid(A, C)), (mid(A, B), B, mid(B, C)), (mid(A, C), mid(B, C), C)):
-    tc = sum(tri) / 3; tri = [tc + (p - tc) * 0.86 for p in tri]
-    lo = [bme.verts.new(P3(p[0], p[1], -0.005)) for p in tri]; hi = [bme.verts.new(P3(p[0], p[1], SPEC["emblem_raise"])) for p in tri]
-    bme.faces.new(hi)
-    for i in range(3):
-        bme.faces.new((lo[i], lo[(i + 1) % 3], hi[(i + 1) % 3], hi[i]))
+# emblem, raised a little off the glass. gear_star = the canon house emblem (art_direction.md: a gear ring with a star inside);
+# triangles = v7.0's three-part triangle (dropped: too close to a well-known existing emblem)
+bme = bmesh.new(); ec = np.array([(glass2[:, 0].min() + glass2[:, 0].max()) / 2, glass2.mean(0)[1] - SPEC["emblem_drop"]])
+
+
+def prism(poly_top, poly_bot):
+    """closed prism from two matching loops (top raised, bottom on the glass)"""
+    t = [bme.verts.new(P3(p[0], p[1], SPEC["emblem_raise"])) for p in poly_top]
+    b_ = [bme.verts.new(P3(p[0], p[1], -0.005)) for p in poly_bot]
+    k = len(t)
+    for i in range(k):
+        bme.faces.new((b_[i], b_[(i + 1) % k], t[(i + 1) % k], t[i]))
+    return t, b_
+
+
+if SPEC["emblem"] == "gear_star":
+    Rg, N_t = SPEC["gear_r"], SPEC["gear_teeth"]; Rr, Rt, Ri = Rg * 0.80, Rg, Rg * 0.60   # root, tooth tip, ring inside
+    M_ = N_t * 8; outer, inner = [], []
+    for j in range(M_):
+        th = 2 * math.pi * j / M_ + math.pi / 2; ph = (j % 8) / 8.0
+        r_ = Rt if 0.125 <= ph <= 0.5 else Rr                      # a tooth over ~half of each period, square-ish flanks
+        outer.append(ec + r_ * np.array([math.cos(th), math.sin(th)])); inner.append(ec + Ri * np.array([math.cos(th), math.sin(th)]))
+    to, bo = prism(outer, outer); ti, bi = prism(inner, inner)
+    for i in range(M_):                                             # ring top between the two loops; inner wall faces inwards
+        bme.faces.new((to[i], to[(i + 1) % M_], ti[(i + 1) % M_], ti[i]))
+    star = []
+    for j in range(10):                                             # five-point star, point up, inside the ring
+        th = math.pi / 2 + j * math.pi / 5; r_ = Ri * 0.9 if j % 2 == 0 else Ri * 0.38
+        star.append(ec + r_ * np.array([math.cos(th), math.sin(th)]))
+    ts, bs = prism(star, star)
+    cc = bme.verts.new(P3(ec[0], ec[1], SPEC["emblem_raise"]))
+    for i in range(10):
+        bme.faces.new((cc, ts[i], ts[(i + 1) % 10]))
+    emb_desc = "canon gear-and-star (art_direction.md), copper-bronze, emissive, real geometry"
+else:
+    H_e = SPEC["emblem_h"]; W_e = H_e * 1.155; ec = ec + np.array([0.0, 0.04])
+    A = ec + np.array([0, H_e * 2 / 3]); B = ec + np.array([-W_e / 2, -H_e / 3]); C = ec + np.array([W_e / 2, -H_e / 3])
+    mid = lambda p, q: (p + q) / 2
+    for tri in ((A, mid(A, B), mid(A, C)), (mid(A, B), B, mid(B, C)), (mid(A, C), mid(B, C), C)):
+        tc = sum(tri) / 3; tri = [tc + (p - tc) * 0.86 for p in tri]
+        t_, _ = prism(tri, tri); bme.faces.new(t_)
+    emb_desc = "three-part triangle (v7.0), emissive bright copper, real geometry"
 bme.normal_update()
-bmesh.ops.recalc_face_normals(bme, faces=list(bme.faces))
+for f in bme.faces:                                                 # outward: away from the emblem's own centre / off the glass
+    c = f.calc_center_median(); out = (c - P3(ec[0], ec[1], 0.0)); out = out - PN * out.dot(PN)
+    want = PN if abs(f.normal.dot(PN)) > 0.7 else out
+    if f.normal.dot(want) < 0:
+        f.normal_flip()
 emb = new_obj("Emblem", bme, [M_EMB]); smooth_by_angle(emb.data, 30)
-parts.append(("Emblem", "modelled", "-", "three-part triangle, emissive bright copper, real geometry"))
+parts.append(("Emblem", "modelled", "-", emb_desc))
 
 
 # ------------------------------------------------------------------ figure-8 cannon housings + twin barrels (right side; mirrored)
@@ -493,9 +542,10 @@ for cu in (d, -d):
         f.material_index = 0
     bc = c0 + N8 * (SPEC["drum_h"] * 0.55)                  # barrel axis height above the plate
     rb, Lb = SPEC["barrel_r"], SPEC["barrel_len"]
-    parts_ = [cyl(bm8, bc, F8, rb * 1.28, rb * 1.28, 0.32, 20),                          # collar at the drum
-              cyl(bm8, bc + F8 * 0.32, F8, rb, rb * 0.92, Lb - 0.32 - SPEC["sleeve_len"], 20),   # tube, slight taper
-              cyl(bm8, bc + F8 * (Lb - SPEC["sleeve_len"]), F8, rb * 1.22, rb * 1.16, SPEC["sleeve_len"], 20)]  # muzzle sleeve
+    cl = max(0.32, R * SPEC["drum_r"] + 0.08)                # collar reaches just out of the drum
+    parts_ = [cyl(bm8, bc, F8, rb * 1.2, rb * 1.2, cl, 20),                                  # collar at the drum
+              cyl(bm8, bc + F8 * cl, F8, rb, rb * 0.95, Lb - cl - SPEC["sleeve_len"], 20),   # tube
+              cyl(bm8, bc + F8 * (Lb - SPEC["sleeve_len"]), F8, rb * 1.18, rb * 1.12, SPEC["sleeve_len"], 20)]  # muzzle sleeve
     for p_ in parts_:
         for f in {f for v in p_["verts"] for f in v.link_faces}:
             f.material_index = 0
@@ -507,9 +557,9 @@ for cu in (d, -d):
     for f in ib["faces"]:
         f.material_index = 3
 bm8.normal_update()
-eight = new_obj("Cannon8_R", bm8, [M_GUN, M_CU, M_GUN_D, M_BORE]); smooth_by_angle(eight.data, 40)
+eight = new_obj("Cannon8_R", bm8, [M_GUN, M_CU, M_OX if V71 else M_GUN_D, M_BORE]); smooth_by_angle(eight.data, 40)
 eight_l = mirror_obj(eight, "Cannon8_L")
-parts += [("Cannon8_R", "modelled", "-", "figure-8 housing (copper rim, recessed centre), 2 breech drums, 2 barrels"),
+parts += [("Cannon8_R", "modelled", "-", "figure-8 housing (bronze rim, oxblood recess), 2 breech drums, 2 short barrels"),
           ("Cannon8_L", "modelled", "-", "mirror of Cannon8_R")]
 
 # ------------------------------------------------------------------ blue lights: round lens in a gunmetal rim, flush on the lower front

@@ -1,4 +1,4 @@
-# Thorvald frigate, vertical concept: model v7 (surface pass, 2026-12-02)
+# Thorvald frigate, vertical concept: model v7.1 (surface pass + palette, emblem, short guns, 2026-12-02)
 
 A tall, upright frigate built from the owner's vertical concept (`01_input/concept_vertical_clean.png`, the five-view sheet
 with antennas, domes and hatches removed) and parts of the vanilla frigates. **Not rigged, not exported to HMD, nothing
@@ -11,15 +11,24 @@ installed**; no game or mod data was changed. Status: designed / built / not tes
 | Model (one mesh, one material, textures packed) | `03_blender/Thorvald_FrigateV_baked.blend` |
 | FBX (static, unrigged; textures copied to `Thorvald_FrigateV.fbm/`) | `05_fbx_export/Thorvald_FrigateV.fbx` |
 | Textures, 1024 px, vanilla layout | `04_textures/Thorvald_FrigateV_Albedo.png`, `_MetallicGlossAOEmiss.png` (R metal, G gloss, B AO, A emissive), `_Normal.png` |
-| Live-material builds (before baking) | `03_blender/frigate_v7.blend` (current, built by `42_build_v7.py`); `frigate_v1..v6.blend` (built by `40_build.py`) (+ `.json` with sizes and the parts list) |
-| v6 baked set (archived) | `_archive/v6_baked/` (blend, textures, FBX) |
-| Sheets (current, v7) | `02_progress_photos/32_sheets_v7/` (same files); v7 baked previews and `copper_variants.jpg` in `22_baked_v7/`; shading check in `16_v7_diag/`. v6 sheets: `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
+| Live-material builds (before baking) | `03_blender/frigate_v7_1.blend` (current) and `frigate_v7.blend` (v7.0, `--` `08_scripts/specs/v7_0.json`), built by `42_build_v7.py`; `frigate_v1..v6.blend` (built by `40_build.py`) (+ `.json` with sizes and the parts list) |
+| Older baked sets (archived) | `_archive/v6_baked/`, `_archive/v7_0_baked/` (blend, textures, FBX) |
+| Sheets (current, v7.1) | `02_progress_photos/33_sheets_v7_1/` (same files); v7.1 baked previews, `palette_v7_1.png`, `closeup_emblem_guns.png` in `23_baked_v7_1/`. v7.0 sheets: `32_sheets_v7/`; v7 baked previews and `copper_variants.jpg` in `22_baked_v7/`; shading check in `16_v7_diag/`. v6 sheets: `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
 | Iterations | `02_progress_photos/10_v1` … `15_v6`, `20_baked` (v5), `21_baked_v6`; v5 sheets in `30_sheets/` (each has `vs_concept.jpg`) |
 | Donor survey | `02_progress_photos/00_donor_survey/` (island maps, UV-over-albedo sheets, `parts_sheet.png` = every usable part, textured) |
 
-Size 5.45 × 6.57 × 10.66 m (W × L × H) at in-game size; 5,257 triangles; 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
+Size 5.45 × 6.57 × 10.66 m (W × L × H) at in-game size; 5,746 triangles (v7.0: 5,257); 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
 the height difference is v6's chin cone, removed in v7; the hull itself is unchanged in outline.)
 For comparison: Monument 7.4 × 9.7 × 11.0 m, Folder Relay 6.3 × 6.3 × 10.8 m.
+
+## v7.1 (2026-12-02, same builder; owner's notes on v7)
+
+| Change | Detail |
+|---|---|
+| Palette | oxblood and the "by eye" colours are intended parts of the palette (owner). Copper-bronze **#BF8A50** (picked): emblem and figure-8 rims. Ember orange **#E87024** (the Thorvald infantry recolour value): glass glow. Oxblood **#652929** (the Thorvald ship/frigate builder value): glass edge and figure-8 recesses. Copper 0xB26E3C and gunmetal as v7.0. Rust-brown #48241A not used (cloth only). Card: `02_progress_photos/23_baked_v7_1/palette_v7_1.png`. SPEC `palette` |
+| Emblem | the three triangles were too close to a well-known emblem. Now the **canon house emblem** from `house_thorvald/art_direction.md` ("Emblem (canon)": a gear ring with a star inside, as on the councillor banner): 10-tooth gear, five-point star, raised geometry, glowing copper-bronze. SPEC `emblem` (`gear_star` / `triangles`). Note: `house_thorvald/images/thorvald_sigil.webp` shows a different emblem (hammer and swirl); it is not in the image index and the art direction page names the gear and star as canon |
+| Guns | barrels about a third of their visible length (2.6 → 1.25 m from the drum centre, about 0.7 m showing) and thicker (Ø 0.54 → 0.72 m), short and stubby; drums taller (0.32 → 0.5 m) to carry them |
+| Everything else | as v7.0. `specs/v7_0.json` rebuilds v7.0 (the barrel collar length differs slightly) |
 
 ## v7: surface pass (2026-12-02, `08_scripts/42_build_v7.py`)
 
@@ -87,7 +96,7 @@ sheared back 0.7 m and up 0.2 m. Side backplates (Overlord #11) behind the housi
 6. v7 instead of step 3: `42_build_v7.py -- <out.blend> [spec.json]` (then 50_bake, 48_preview, sheets as above). Checks: `70_diag_shading.py` (shading layers),
    `71_plate_map.py` (plates), `72_silhouette_diff.py` (outline against another build).
 
-## Judgement (v7; mine; taste calls are listed separately)
+## Judgement (v7, still valid for v7.1; mine; taste calls are listed separately)
 
 - **Surface:** reads as large smooth plates with soft bevels at every zoom; no crumple, no rim lines. The plates are the concept's kind of
   low-poly facets, but their layout comes from the decimation, not from a planned panel design.
@@ -102,10 +111,10 @@ sheared back 0.7 m and up 0.2 m. Side backplates (Overlord #11) behind the housi
 - **Copper placement:** A crest + flanks (built), B flanks only, C crest only: `02_progress_photos/22_baked_v7/copper_variants.jpg`.
   My pick is A: from the game camera the crest is the biggest visible surface, so it carries the house colour, and the flank plates tie the
   cannons in. One SPEC key each to switch.
-- **Glow colour:** the house copper. The art direction's "ember orange" has no value yet; giving one is a one-line change.
+- **By-eye colours (v7.1):** copper-bronze #BF8A50 is my pick; ember #E87024 and oxblood #652929 reuse existing Thorvald values. Each is one constant at the top of `42_build_v7.py`.
 - **Kitbash vs modelled:** v7 has no vanilla parts left. If you want vanilla texture detail back, the next step would be vanilla
   greebles (vents, hatches) on the plain lower hull, not the old housings.
-- **Emblem design:** still the concept's three-part triangle; the 16-triangle version from the emblem task is undecided.
+- **Emblem:** the canon gear-and-star (v7.1). `images/thorvald_sigil.webp` shows a different hammer-and-swirl mark; if that is the newer emblem, say so.
 
 ## Next steps (in order of value)
 
