@@ -3,11 +3,14 @@
 Claude (or a person) is the judge: this module makes each attempt, enforces the caps and the model ladder, refuses to go on
 until the last attempt has a verdict, and writes the same ledger, contact sheet and report every time.
 
-    imagegen.py task run    <task.yaml | run_dir> [--prompt-file f | --prompt "..."] [--from-attempt N] [--note "..."] [--model id]
-    imagegen.py task check  <run_dir> --attempt N          # diff vs the base image (uses the openrouter-image-edit skill's checker)
-    imagegen.py task record <run_dir> --attempt N -v "1=pass: reason" -v "2=fail: reason" [--note "..."]
-    imagegen.py task status <run_dir>
-    imagegen.py task finish <run_dir>                      # contact_sheet.jpg + report.md + winner/best_attempt image
+    imagegen.py task run    <task.yaml | run_dir> [--prompt-file f | --prompt "..."] [--prompt-append "..."] [--keep "..."]
+                            [--from-attempt N] [--model id] [--note "..."] [--dry-run] [--no-check]
+    imagegen.py task check  <run_dir> --attempt N [--crop x0,y0,x1,y1 ...] [--views N]   # diff vs the original
+    imagegen.py task record <run_dir> --attempt N -v "1=pass: reason" ... | --verdicts-file v.yaml  [--taste ".."] [--finish]
+    imagegen.py task status <run_dir> [--json]
+    imagegen.py task finish <run_dir> [--copy-to PATH] [--cols N]   # contact_sheet.jpg + report.md + winner/best_attempt
+    imagegen.py task caps   <run_dir> [--max-attempts N] [--max-spend USD] [--add-model id] --reason "..."   # owner-approved raise
+    imagegen.py task list   [--name X] [--json]
     imagegen.py task stop   <run_dir> --reason "..."       # end a run by hand (nothing is deleted)
 
 Run folder: output/tasks/<name>/<YYYYmmdd-HHMMSS>/ with task.yaml, ledger.json, ref_<i>.<ext>, attempt<N>.<ext>,
@@ -29,7 +32,6 @@ import imagegen as IG
 
 TASKS_OUT = IG.OUT / "tasks"
 CHAINS = IG.OUT / "chains.json"            # chain name -> accepted model (style consistency across a chain of tasks)
-OBSERVED = IG.OUT / ".observed_costs.json"  # model -> highest cost per image seen (makes estimates honest after one call)
 CHECKER = IG.HERE.parent.parent / ".claude" / "skills" / "openrouter-image-edit" / "scripts" / "check_edit.py"
 DEFAULTS = {"attempts_per_model": 2, "caps": {"max_attempts": 5, "max_spend_usd": 0.25},
             "ladder": [IG.DEFAULT_MODEL], "params": {"output_format": "png"}, "assume_image_tokens": 2000}
@@ -128,34 +130,12 @@ def open_run(target):
 
 # ------------------------------------------------------------------ cost estimate (for the hard cap)
 def estimate_cost(key, model, led, n_images, n_refs):
-    """Worst-case USD for one call, from the live price list and the highest cost seen so far for this model."""
-    est, how = 0.0, []
+    """Worst-case USD for one call (imagegen.estimate_cost: live price list + highest cost seen)."""
     try:
-        rec = IG.get(f"/images/models/{model}/endpoints", key)
+        return IG.estimate_cost(key, model, n_images, n_refs, assume_tokens=led["assume_image_tokens"],
+                                resolution=(led.get("params") or {}).get("resolution"))
     except IG.Fail as e:
-        raise Fail(f"Cannot read {model}'s prices, so the spend cap cannot be enforced: {e}")
-    worst = 0.0
-    for ep in rec.get("endpoints", []):
-        per_img = 0.0
-        for pr in ep.get("pricing", []):
-            c, unit, bill = float(pr.get("cost_usd") or 0), pr.get("unit"), pr.get("billable", "")
-            qty = {"image": 1, "megapixel": 4.2, "token": led["assume_image_tokens"]}.get(unit)
-            if qty is None:
-                raise Fail(f"{model}: unknown price unit '{unit}'; cannot enforce the spend cap")
-            if bill.startswith("input"):
-                per_img += c * qty * max(n_refs, 0) / max(n_images, 1)
-            else:
-                per_img = max(per_img, c * qty) if unit == "image" else per_img + c * qty
-        worst = max(worst, per_img)
-    est = worst * n_images
-    how.append(f"price list worst case ${est:.4f}")
-    seen = _load_json(OBSERVED, {}).get(model)
-    if seen:
-        est = max(est, seen * 1.1 * n_images)
-        how.append(f"seen ${seen:.4f}/image")
-    if est <= 0:
-        raise Fail(f"{model}: no usable price; cannot enforce the spend cap")
-    return round(est, 4), "; ".join(how)
+        raise Fail(f"Cannot estimate {model}'s cost, so the spend cap cannot be enforced: {e}")
 
 
 # ------------------------------------------------------------------ ladder
@@ -177,9 +157,28 @@ def remaining(led):
 
 
 # ------------------------------------------------------------------ commands
+def _draft(target):
+    """In-memory ledger for --dry-run on a task file (no run folder is created)."""
+    t = load_task(target)
+    ladder = t["ladder"]
+    chain_model = (_load_json(CHAINS, {}).get(t["chain"]) or {}).get("model") if t["chain"] else None
+    if chain_model and chain_model in ladder:
+        ladder = [chain_model] + [m for m in ladder if m != chain_model]
+    return None, {"task": t["name"], "prompt": t["prompt"], "references": [{"file": r, "source": r} for r in t["references"]],
+                  "criteria": t["criteria"], "taste": t["taste"], "caps": t["caps"], "ladder": ladder,
+                  "attempts_per_model": t["attempts_per_model"], "params": t["params"],
+                  "assume_image_tokens": t["assume_image_tokens"], "spend_usd": 0.0, "attempts": [], "winner": None,
+                  "status": "running", "events": []}
+
+
 def cmd_run(a):
     key = IG.api_key()
-    run, led = open_run(a.target)
+    if a.dry_run and pathlib.Path(a.target).is_file():
+        run, led = _draft(a.target)
+    else:
+        run, led = open_run(a.target)
+    if a.dry_run:
+        return _dry_run(key, run, led, a)
     lock = run / ".lock"
     if lock.exists():
         raise Fail(f"{run} is locked by another run ({lock.read_text().strip()}). Delete {lock.name} only if that run died.")
@@ -199,18 +198,7 @@ def cmd_run(a):
     if est > left_usd + 1e-9:
         return _stop(run, led, f"spend cap: the next call on {model} could cost ${est:.4f} ({how}), only ${max(left_usd, 0):.4f} left of ${led['caps']['max_spend_usd']}")
     # prompt and base image
-    if a.prompt_file:
-        prompt = pathlib.Path(a.prompt_file).read_text(encoding="utf-8").strip()
-    elif a.prompt:
-        prompt = a.prompt.strip()
-    else:
-        prompt = led["attempts"][-1]["prompt"] if led["attempts"] and a.same_prompt else led["prompt"]
-    refs = [str(run / r["file"]) for r in led["references"]]
-    base = "reference"
-    if a.from_attempt:
-        prev = _attempt(led, a.from_attempt)
-        refs = [str(run / prev["image"])] + refs            # build on an attempt, keep the original as 2nd reference
-        base = f"attempt {a.from_attempt} (+ original as 2nd reference)"
+    prompt, refs, base = _prompt_refs(run, led, a)
     k = len(led["attempts"]) + 1
     prev_model = led["attempts"][-1]["model"] if led["attempts"] else None
     lock.write_text(f"attempt {k}, started {_now()}, pid {os.getpid()}")
@@ -232,9 +220,7 @@ def cmd_run(a):
     if cost is None:
         cost = est
         warns.append("the response reported no usage.cost; the estimate was booked instead")
-    obs = _load_json(OBSERVED, {})
-    obs[model] = max(obs.get(model, 0), cost / max(len(paths), 1))
-    _save_json(OBSERVED, obs)
+    IG.note_observed(model, cost / max(len(paths), 1))
     side = {"n": k, "model": model, "params_sent": send, "params_not_sent": warns, "base": base,
             "references": [pathlib.Path(r).name for r in refs], "cost_usd": cost, "usage": resp.get("usage"),
             "seconds": resp["_seconds"], "files": [p.name for p in ([img] if len(paths) == 1 else paths)],
@@ -260,7 +246,45 @@ def cmd_run(a):
         print(f"  {i}. {c}")
     if led["taste"]:
         print("taste (do not judge; reported to the owner):", "; ".join(led["taste"]))
-    print(f"next: look at the image (and `task check {run} --attempt {k}`), then `task record {run} --attempt {k} -v \"1=pass: ...\"`")
+    if not a.no_check:
+        print("check:", _check(run, led, att))
+    print(f"next: look at the image and attempt{k}_check/, then `task record {run} --attempt {k} -v \"1=pass: ...\"`")
+    return 0
+
+
+def _prompt_refs(run, led, a):
+    if a.prompt_file:
+        prompt = pathlib.Path(a.prompt_file).read_text(encoding="utf-8").strip()
+    elif a.prompt:
+        prompt = a.prompt.strip()
+    else:
+        prompt = led["attempts"][-1]["prompt"] if led["attempts"] and a.same_prompt else led["prompt"]
+    prompt = IG.build_prompt(prompt, a.prompt_append, a.keep)
+    refs = [str((run / r["file"]) if run else r["file"]) for r in led["references"]]
+    base = "reference"
+    if a.from_attempt:
+        prev = _attempt(led, a.from_attempt)
+        refs = [str(run / prev["image"])] + refs            # build on an attempt, keep the original as 2nd reference
+        base = f"attempt {a.from_attempt} (+ original as 2nd reference)"
+    return prompt, refs, base
+
+
+def _dry_run(key, run, led, a):
+    left_usd, left_n = remaining(led)
+    print("DRY RUN (nothing sent, nothing spent, ledger unchanged)")
+    print(f"task {led['task']}  status {led['status']}  attempts left {left_n}  budget left ${left_usd:.4f}")
+    if led["status"] != "running":
+        print(f"the run is {led['status']}: `task run` would refuse"); return 0
+    if led["attempts"] and led["attempts"][-1]["result"] == "pending":
+        print(f"attempt {led['attempts'][-1]['n']} has no verdict: `task run` would refuse"); return 0
+    model, why = next_model(led, a.model)
+    if not model or left_n <= 0:
+        print("`task run` would stop:", why if not model else "attempt cap reached"); return 0
+    prompt, refs, base = _prompt_refs(run, led, a)
+    est, lines = IG.preview(key, model, prompt, refs, led["params"], True)
+    print(f"next attempt {len(led['attempts']) + 1}: {model} ({why}); base: {base}")
+    print("\n".join(lines))
+    print("would be refused by the spend cap" if est > left_usd + 1e-9 else "within the spend cap")
     return 0
 
 
@@ -285,7 +309,13 @@ def cmd_record(a):
     if att["result"] != "pending" and not a.amend:
         raise Fail(f"attempt {a.attempt} already has a verdict ({att['result']}); add --amend to replace it")
     verdict = {}
-    for v in a.verdict:
+    items = list(a.verdict)
+    if a.verdicts_file:                                   # {1: "pass: reason", 2: "fail: reason"} in YAML or JSON
+        data = yaml.safe_load(pathlib.Path(a.verdicts_file).read_text(encoding="utf-8")) or {}
+        if not isinstance(data, dict):
+            raise Fail("--verdicts-file must map criterion numbers to 'pass: reason' / 'fail: reason'")
+        items += [f"{k}={v}" for k, v in data.items()]
+    for v in items:
         try:
             idx, rest = v.split("=", 1)
             res, _, reason = rest.partition(":")
@@ -319,17 +349,63 @@ def cmd_record(a):
                                     "image": str((run / att["image"]).resolve()), "accepted": _now()}
             _save_json(CHAINS, chains)
         _save_json(run / "ledger.json", led)
-        print(f"winner: attempt {att['n']}. next: `task finish {run}`")
-        return 0
+        print(f"winner: attempt {att['n']}." + ("" if a.finish else f" next: `task finish {run}`"))
+        return _finish(run, a) if a.finish else 0
     _save_json(run / "ledger.json", led)
     left_usd, left_n = remaining(led)
     model, why = next_model(led)
-    if left_n <= 0:
-        return _stop(run, led, f"attempt cap reached ({led['caps']['max_attempts']})")
-    if not model:
-        return _stop(run, led, why)
+    if left_n <= 0 or not model:
+        rc = _stop(run, led, f"attempt cap reached ({led['caps']['max_attempts']})" if left_n <= 0 else why)
+        return _finish(run, a) if a.finish else rc
     print(f"next: `task run {run}` (next model {model}; {left_n} attempt(s) and ${left_usd:.4f} left). "
           "Adjust the prompt with --prompt-file if the failure suggests how.")
+    return 0
+
+
+def _finish(run, a):
+    ns = argparse.Namespace(run_dir=str(run), copy_to=getattr(a, "copy_to", None), cols=getattr(a, "cols", None))
+    return cmd_finish(ns)
+
+
+def cmd_caps(a):
+    run, led = open_run(a.run_dir)
+    changes = []
+    if a.max_attempts is not None:
+        changes.append(f"max_attempts {led['caps']['max_attempts']} -> {a.max_attempts}"); led["caps"]["max_attempts"] = a.max_attempts
+    if a.max_spend is not None:
+        changes.append(f"max_spend_usd {led['caps']['max_spend_usd']} -> {a.max_spend}"); led["caps"]["max_spend_usd"] = a.max_spend
+    for m in a.add_model:
+        if m not in led["ladder"]:
+            led["ladder"].append(m); changes.append(f"ladder + {m}")
+    if not changes:
+        raise Fail("nothing to change: give --max-attempts, --max-spend or --add-model")
+    led["events"].append(f"{_now()} caps changed ({'; '.join(changes)}): {a.reason}")
+    if led["status"] == "stopped" and not (led.get("stop_reason") or "").startswith("stopped by hand"):
+        led["status"], led["stop_reason"] = "running", None
+        led["events"].append(f"{_now()} run reopened after the caps change")
+    _save_json(run / "ledger.json", led)
+    print("; ".join(changes), f"| status {led['status']}")
+    return 0
+
+
+def cmd_list(a):
+    rows = []
+    for led_p in sorted(TASKS_OUT.rglob("ledger.json")):
+        if "_selftest" in led_p.parts and not a.all:
+            continue
+        led = _load_json(led_p, {})
+        if a.name and a.name not in led.get("task", ""):
+            continue
+        rows.append({"run_dir": str(led_p.parent), "task": led.get("task"), "status": led.get("status"),
+                     "winner": led.get("winner"), "attempts": len(led.get("attempts", [])),
+                     "spend_usd": round(led.get("spend_usd", 0), 4), "created": led.get("created")})
+    if a.json:
+        print(json.dumps(rows, indent=1)); return 0
+    for r in rows:
+        print(f"{r['created'][:16]}  {r['task']:<24} {r['status']:<9} attempts {r['attempts']}  ${r['spend_usd']:.3f}"
+              + (f"  winner #{r['winner']}" if r["winner"] else "") + f"\n    {r['run_dir']}")
+    if not rows:
+        print("no task runs yet")
     return 0
 
 
@@ -340,22 +416,32 @@ def cmd_stop(a):
     return _stop(run, led, f"stopped by hand: {a.reason}")
 
 
-def cmd_check(a):
-    run, led = open_run(a.run_dir)
-    att = _attempt(led, a.attempt)
+def _check(run, led, att, extra=()):
     if not CHECKER.exists():
-        raise Fail(f"checker not found at {CHECKER}")
+        return f"(checker not found at {CHECKER})"
     base = run / led["references"][0]["file"]
     out = run / f"attempt{att['n']}_check"
     r = subprocess.run([sys.executable, str(CHECKER), str(base), str(run / att["image"]), "-o", str(out),
-                        "--labels", f"attempt {att['n']} ({att['model']})"], capture_output=True, text=True)
-    print(r.stdout.strip() or r.stderr.strip())
-    return r.returncode
+                        "--labels", f"attempt {att['n']} ({att['model']})"] + list(extra), capture_output=True, text=True)
+    return r.stdout.strip() or r.stderr.strip()
+
+
+def cmd_check(a):
+    run, led = open_run(a.run_dir)
+    extra = [x for c in a.crop for x in ("--crop", c)] + (["--views", str(a.views)] if a.views else [])
+    print(_check(run, led, _attempt(led, a.attempt), extra))
+    return 0
 
 
 def cmd_status(a):
     run, led = open_run(a.run_dir)
     left_usd, left_n = remaining(led)
+    if a.json:
+        m, why = next_model(led) if led["status"] == "running" else (None, None)
+        print(json.dumps({"task": led["task"], "status": led["status"], "winner": led["winner"], "spend_usd": led["spend_usd"],
+                          "budget_left": left_usd, "attempts_left": left_n, "next_model": m,
+                          "attempts": [{k: at[k] for k in ("n", "model", "result", "cost", "image")} for at in led["attempts"]]}, indent=1))
+        return 0
     print(f"{led['task']}  [{led['status']}]  {run}")
     print(f"spent ${led['spend_usd']:.4f} of ${led['caps']['max_spend_usd']}  |  attempts {len(led['attempts'])} of {led['caps']['max_attempts']}")
     for at in led["attempts"]:
@@ -379,7 +465,7 @@ def _best(led):
     return max(judged, key=lambda a: (sum(v["result"] == "pass" for v in a["verdict"].values()), a["n"]))
 
 
-def contact_sheet(run, led):
+def contact_sheet(run, led, cols=None):
     from PIL import Image, ImageDraw, ImageFont
     def f(n, bold=False):
         for p in ([f"/usr/share/fonts/truetype/dejavu/DejaVuSans{'-Bold' if bold else ''}.ttf",
@@ -391,7 +477,8 @@ def contact_sheet(run, led):
         return ImageFont.load_default()
     items = [("original", run / led["references"][0]["file"], None)]
     items += [(f"#{a['n']}", run / a["image"], a) for a in led["attempts"]]
-    W, cols = 1960, 2 if len(items) <= 4 else 3
+    W = 1960
+    cols = cols or (2 if len(items) <= 4 else 3)
     tw = (W - 20 * (cols + 1)) // cols
     tiles = []
     for label, path, a in items:
@@ -492,8 +579,19 @@ def cmd_finish(a):
         name = ("winner" if led["winner"] else "best_attempt") + pathlib.Path(best["image"]).suffix
         shutil.copy(run / best["image"], run / name)
         print(f"{name} <- attempt {best['n']}")
-    print("sheet:", contact_sheet(run, led) if led["attempts"] else "(no attempts)")
+    print("sheet:", contact_sheet(run, led, getattr(a, "cols", None)) if led["attempts"] else "(no attempts)")
     print("report:", report(run, led, best))
+    if best and getattr(a, "copy_to", None):
+        dst = pathlib.Path(a.copy_to)
+        if a.copy_to.endswith(("/", os.sep)) or dst.is_dir():
+            dst.mkdir(parents=True, exist_ok=True); dst = dst / f"{led['task']}_{name}"
+        elif not dst.suffix:
+            dst = dst.with_suffix(pathlib.Path(best["image"]).suffix)
+        if dst.exists():
+            raise Fail(f"--copy-to target {dst} already exists (nothing is overwritten)")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(run / best["image"], dst)
+        print("copied to", dst)
     return 0
 
 
@@ -507,17 +605,37 @@ def main(argv):
     r.add_argument("--from-attempt", type=int, help="edit this attempt's image instead of the original (original added as 2nd reference)")
     r.add_argument("--model", help="override the ladder for this attempt (recorded)")
     r.add_argument("--note", help="why this attempt differs (recorded)")
+    r.add_argument("--prompt-append", action="append", default=[], metavar="TEXT", help="append a sentence to the prompt (repeat)")
+    r.add_argument("--keep", action="append", default=[], metavar="ITEM", help='append "Keep everything else exactly the same: ..." (repeat)')
+    r.add_argument("--dry-run", action="store_true", help="show the next model, estimate, prompt and cap check; send nothing, change nothing")
+    r.add_argument("--no-check", action="store_true", help="skip the automatic diff check after the attempt")
     r.set_defaults(fn=cmd_run)
     c = sub.add_parser("check", help="diff an attempt against the original (writes attempt<N>_check/)")
-    c.add_argument("run_dir"); c.add_argument("--attempt", type=int, required=True); c.set_defaults(fn=cmd_check)
+    c.add_argument("run_dir"); c.add_argument("--attempt", type=int, required=True)
+    c.add_argument("--crop", action="append", default=[], metavar="x0,y0,x1,y1", help="zoomed before/after crop, in original pixels (repeat)")
+    c.add_argument("--views", type=int, metavar="N", help="multi-view sheet: report how much each of N equal-width views changed")
+    c.set_defaults(fn=cmd_check)
     v = sub.add_parser("record", help="write the verdict for an attempt")
     v.add_argument("run_dir"); v.add_argument("--attempt", type=int, required=True)
     v.add_argument("-v", "--verdict", action="append", default=[], help='"<n>=pass: reason" or "<n>=fail: reason", one per criterion')
     v.add_argument("--note"); v.add_argument("--amend", action="store_true")
     v.add_argument("--taste", action="append", default=[], help="a taste question you noticed but must not judge (goes to the owner)")
+    v.add_argument("--verdicts-file", metavar="FILE", help='YAML/JSON {1: "pass: reason", 2: "fail: reason"} (combines with -v)')
+    v.add_argument("--finish", action="store_true", help="when this verdict ends the run (winner or a cap), write the sheet and report too")
+    v.add_argument("--copy-to", metavar="PATH", help="with --finish: copy the winner/best attempt here")
+    v.add_argument("--cols", type=int, help="with --finish: contact-sheet columns")
     v.set_defaults(fn=cmd_record)
-    s = sub.add_parser("status"); s.add_argument("run_dir"); s.set_defaults(fn=cmd_status)
-    fi = sub.add_parser("finish", help="contact sheet, report, winner/best_attempt copy"); fi.add_argument("run_dir"); fi.set_defaults(fn=cmd_finish)
+    s = sub.add_parser("status"); s.add_argument("run_dir"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_status)
+    fi = sub.add_parser("finish", help="contact sheet, report, winner/best_attempt copy"); fi.add_argument("run_dir")
+    fi.add_argument("--copy-to", metavar="PATH", help="also copy the winner/best attempt here (file name, or folder ending in /)")
+    fi.add_argument("--cols", type=int, help="contact-sheet columns (default 2, or 3 for more than 4 images)")
+    fi.set_defaults(fn=cmd_finish)
+    cp = sub.add_parser("caps", help="raise or change a run's caps/ladder (owner-approved; logged; reopens a cap-stopped run)")
+    cp.add_argument("run_dir"); cp.add_argument("--max-attempts", type=int); cp.add_argument("--max-spend", type=float)
+    cp.add_argument("--add-model", action="append", default=[]); cp.add_argument("--reason", required=True)
+    cp.set_defaults(fn=cmd_caps)
+    ls = sub.add_parser("list", help="list task runs"); ls.add_argument("--name"); ls.add_argument("--json", action="store_true")
+    ls.add_argument("--all", action="store_true", help="include self-test runs"); ls.set_defaults(fn=cmd_list)
     st = sub.add_parser("stop", help="end a run by hand"); st.add_argument("run_dir"); st.add_argument("--reason", required=True); st.set_defaults(fn=cmd_stop)
     a = ap.parse_args(argv)
     return a.fn(a)

@@ -42,6 +42,37 @@ python tools/imagegen/imagegen.py compare "Edit the attached image slightly: cha
 Also: `python tools/imagegen/imagegen.py models` lists every image model OpenRouter offers right now, with references allowed,
 parameters and per-provider prices (`--filter flux`, `--no-pricing` for speed). `gen -h` lists every option.
 
+## Control options (added 2026-12-02)
+
+`gen` and `compare`:
+
+| Option | What it does |
+|---|---|
+| `--dry-run` | Shows the model, the parameters that would be sent or skipped, the references and their sizes, the final prompt and the cost estimate. Sends nothing |
+| `--max-cost USD` | Refuses before sending if the estimate is higher (compare: the total over all models) |
+| `--keep ITEM` (repeat) | Appends "Keep everything else exactly the same: ITEM, ITEM." Name thin look-alike features here |
+| `--prompt-append TEXT` (repeat) | Appends a sentence to the prompt (handy for retries without a new prompt file) |
+| `-o DIR` | Output folder instead of `output/<date>/` |
+| `--timeout SEC` | Seconds to wait per call (default 300) |
+
+`gen` only: `--name STEM` (files `<STEM>_0.png` + `<STEM>.json`; refuses to overwrite), `--copy-to PATH` (also copy the result to a
+file, or into a folder ending in `/`), `--check` (run the diff checker against the first reference into `<stem>_check/`),
+`--skip-unsupported` (drop options the model lacks instead of failing), `--json` (print files, copies, cost, sidecar and check folder as JSON).
+
+`models`: `--refs` (only models that take reference images), `--max-price USD` (cheapest per-image price at most this),
+`--sort price`, `--json`.
+
+Cost estimates use the live price list (the tier matching `--resolution` when there is one, otherwise the most expensive),
+and the highest cost seen per image for that model (`output/.observed_costs.json`).
+
+Example: preview, then run with a guard and keep the result where it belongs:
+
+```
+python tools/imagegen/imagegen.py gen -f prompt.txt -r concept.png --keep "the thin seam" --output-format png --dry-run
+python tools/imagegen/imagegen.py gen -f prompt.txt -r concept.png --keep "the thin seam" --output-format png \
+    --max-cost 0.02 --name concept_v2 --copy-to gallery/vehicles/frigate_lead/ --check
+```
+
 ## What gets written
 
 - `output/<YYYY-MM-DD>/<HHMMSS>_<model>_<i>.<ext>`: the images (format from the bytes: Muse returns WebP by default).
@@ -129,6 +160,17 @@ python tools/imagegen/imagegen.py task stop   <run_dir> --reason "..."
 5. The tool stops by itself when the attempt cap is reached, the next call could cross the spend cap (it estimates the worst
    case from the live price list and the highest cost seen for that model), or the ladder is used up.
 6. `task finish <run_dir>`, then send the user `contact_sheet.jpg` and `report.md` (and `winner.*` or `best_attempt.*`).
+
+More task options:
+- `task run ... --dry-run` shows the next model, estimate, prompt and whether the caps allow it, without creating a run or changing the ledger;
+  `--prompt-append TEXT` / `--keep ITEM` adjust the prompt without a file; the diff check runs automatically after each attempt (`--no-check` to skip).
+- `task check <run_dir> --attempt N --crop x0,y0,x1,y1 --views 5` adds zoomed before/after crops (original pixels) and a per-view
+  changed-% sheet for multi-view concept sheets.
+- `task record ... --verdicts-file v.yaml` (`{1: "pass: reason", 2: "fail: reason"}`) and `--finish [--copy-to PATH]` (writes the sheet and
+  report as soon as the run ends).
+- `task finish <run_dir> --copy-to PATH --cols N`; `task status <run_dir> --json`; `task list [--name X] [--all] [--json]`.
+- `task caps <run_dir> --max-attempts N --max-spend USD --add-model ID --reason "owner approved ..."` raises caps (logged in the ledger) and
+  reopens a run that a cap had stopped. Only raise caps when the owner approved it.
 
 Guards: a `.lock` stops two runs on one folder; `record` needs every criterion and refuses to overwrite without `--amend`;
 `run` refuses while the last attempt is unjudged or the run is accepted/stopped. Every attempt also goes into

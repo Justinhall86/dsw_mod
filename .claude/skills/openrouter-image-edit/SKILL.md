@@ -50,7 +50,9 @@ that resemble what is being removed>, the colours, the <layout/views>, the backg
 OPENROUTER_API_KEY=proxy-injected python tools/imagegen/imagegen.py gen -f prompt.txt -r <image> --output-format png
 ```
 
-Use `--output-format png` for edits (Muse defaults to WebP). One image per pass (`-n 1`) unless the user wants variants:
+Preview first with `--dry-run` (prompt, params, cost; free). Build edit prompts with `--keep "item"` (repeat) and
+`--prompt-append`, guard spend with `--max-cost`, name and place the result with `--name` / `--copy-to`, and add `--check` to run
+the checker in the same command (see the tool README, "Control options"). Use `--output-format png` for edits (Muse defaults to WebP). One image per pass (`-n 1`) unless the user wants variants:
 cost scales with images. The tool prints the saved path and `usage.cost`; it also writes a JSON sidecar and a row in
 `tools/imagegen/output/cost_log.csv`.
 
@@ -61,7 +63,8 @@ python .claude/skills/openrouter-image-edit/scripts/check_edit.py <original> <pa
     -o <scratch>/check --labels "pass 1" "pass 2"
 ```
 
-It writes `before_after.jpg` (all passes stacked), `diff_<i>.jpg` (changes tinted red) and `changes_<i>.jpg`
+Add `--crop x0,y0,x1,y1` (repeat; original pixels) for zoomed before/after crops of the places the edit should touch, and
+`--views N` on multi-view sheets to see how much each view changed. It writes `before_after.jpg` (all passes stacked), `diff_<i>.jpg` (changes tinted red) and `changes_<i>.jpg`
 (before/after crops of the biggest changed regions), always **against the original**. Then look, in this order:
 1. `changes_<i>.jpg`: is every changed region a wanted change? Anything else is collateral damage (e.g. a seam erased).
 2. The full images side by side (and zoomed crops of each place an item should have gone): was every instance changed?

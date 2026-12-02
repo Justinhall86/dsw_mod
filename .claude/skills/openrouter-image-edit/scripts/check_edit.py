@@ -2,12 +2,15 @@
 """Check an image edit: what changed between the original and each edited pass, and where.
 
     python check_edit.py <original> <edit1> [<edit2> ...] -o <out_dir> [--labels "pass 1" "pass 2"] [--top 9] [--thresh 12]
+                         [--crop x0,y0,x1,y1 ...] [--views N] [--width 2000] [--json]
 
 Writes into <out_dir>:
   before_after.jpg   original and every pass stacked, labelled, <= 2000 px wide (for the user / phone)
   diff_<i>.jpg       per pass: the edit with changed areas tinted red (vs the ORIGINAL, so drift from chained passes adds up)
   changes_<i>.jpg    per pass: before / after crops of the biggest changed regions, enlarged (check each one is a wanted change)
-  report.json        sizes, aspect ratios, % of the image changed, and each region's box (in original pixels) and strength
+  crop_<k>.jpg       per --crop box (original pixels): original and every pass side by side, enlarged
+  views.jpg          with --views N: the sheet cut into N equal-width views, one row per image, % changed per view labelled
+  report.json        sizes, aspect ratios, % of the image changed (and per view), each region's box (original pixels) and strength
 
 Why: image-model edits are never pixel-exact. Wanted changes, missed instances and unwanted redraws all show up as
 changed regions; the crops let you judge which is which in one look instead of eyeballing two full images.
@@ -124,21 +127,76 @@ def stack(images, labels, width=2000):
     return out
 
 
+def crop_sheets(orig, edits, labels, boxes, out):
+    """Zoomed before/after for given boxes in ORIGINAL pixel coordinates (each edit is mapped by its own scale)."""
+    files = []
+    for k, b in enumerate(boxes, 1):
+        x0, y0, x1, y1 = [int(float(v)) for v in b.split(",")]
+        tiles = [("original", orig.crop((x0, y0, x1, y1)))]
+        for e, lab in zip(edits, labels):
+            sx, sy = e.width / orig.width, e.height / orig.height
+            tiles.append((lab, e.crop((round(x0 * sx), round(y0 * sy), round(x1 * sx), round(y1 * sy)))))
+        h = 420
+        tiles = [(l, t.resize((max(1, int(t.width * h / t.height)), h), Image.LANCZOS)) for l, t in tiles]
+        sheet = Image.new("RGB", (sum(t.width + 8 for _, t in tiles), h + 34), "white")
+        x = 0
+        for l, t in tiles:
+            sheet.paste(t, (x, 34)); ImageDraw.Draw(sheet).text((x + 4, 6), l, font=font(18), fill="black"); x += t.width + 8
+        if sheet.width > 2000:
+            sheet = sheet.resize((2000, int(sheet.height * 2000 / sheet.width)), Image.LANCZOS)
+        f = out / f"crop_{k}.jpg"; sheet.save(f, quality=90); files.append(f.name)
+    return files
+
+
+def views_sheet(orig, edits, labels, n, out, diffs):
+    """Cut the sheet into n equal-width views; one row per image; % changed per view (vs the original) in the labels."""
+    rows, pct = [], []
+    for i, (im, lab) in enumerate([(orig, "original")] + list(zip(edits, labels))):
+        im = im.resize(edits[0].size, Image.LANCZOS) if i == 0 else im
+        w = im.width // n
+        cells = []
+        for v in range(n):
+            cell = im.crop((v * w, 0, (v + 1) * w, im.height))
+            txt = lab
+            if i > 0:
+                d = diffs[i - 1][:, v * w:(v + 1) * w]
+                p = round(100.0 * float((d > THRESH).mean()), 2)
+                pct.append({"image": lab, "view": v + 1, "changed_pct": p})
+                txt = (f"{lab[:24]} | " if v == 0 else "") + f"view {v + 1}: {p}% changed"
+            cells.append((txt if (i > 0 or v == 0) else "", cell))
+        rows.append(cells)
+    cw = 2000 // n
+    ch = int(rows[0][0][1].height * cw / rows[0][0][1].width)
+    sheet = Image.new("RGB", (cw * n, len(rows) * (ch + 30)), "white")
+    for r, cells in enumerate(rows):
+        for v, (txt, cell) in enumerate(cells):
+            sheet.paste(cell.resize((cw, ch), Image.LANCZOS), (v * cw, r * (ch + 30) + 30))
+            ImageDraw.Draw(sheet).text((v * cw + 4, r * (ch + 30) + 6), txt, font=font(16), fill="black")
+    sheet.save(out / "views.jpg", quality=88)
+    return pct
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("original"); ap.add_argument("edits", nargs="+")
     ap.add_argument("-o", "--out", required=True); ap.add_argument("--labels", nargs="*")
     ap.add_argument("--top", type=int, default=9)
     ap.add_argument("--thresh", type=float, default=THRESH, help=f"changed-cell threshold, default {THRESH}")
+    ap.add_argument("--crop", action="append", default=[], metavar="x0,y0,x1,y1", help="zoomed before/after crop in original pixels (repeat)")
+    ap.add_argument("--views", type=int, metavar="N", help="multi-view sheet: split into N equal-width views, report % changed per view")
+    ap.add_argument("--width", type=int, default=2000, help="width of before_after.jpg (default 2000)")
+    ap.add_argument("--json", action="store_true", help="print report.json to stdout instead of the summary lines")
     a = ap.parse_args()
     globals()['THRESH'] = a.thresh
     out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
     labels = a.labels or [f"pass {i + 1}" for i in range(len(a.edits))]
     orig = Image.open(a.original).convert("RGB")
     report = {"original": {"file": str(a.original), "size": orig.size, "aspect": round(orig.width / orig.height, 3)}, "passes": []}
+    diffs, log = [], []
     for i, (ed, lab) in enumerate(zip(a.edits, labels), 1):
         o, e = load_pair(a.original, ed)
         d = diff_map(o, e)
+        diffs.append(d)
         regs = regions(d)
         tinted(e, d).save(out / f"diff_{i}.jpg", quality=90)
         crops_sheet(o, e, regs, a.top, lab).save(out / f"changes_{i}.jpg", quality=90)
@@ -147,11 +205,21 @@ def main():
             "label": lab, "file": str(ed), "size": e.size, "aspect": round(e.width / e.height, 3),
             "changed_pct": round(100.0 * float((d > THRESH).mean()), 2),
             "regions": [{"box_in_original_px": [round(v * sx) for v in r[:4]], "strength": round(r[4], 1)} for r in regs[:a.top]]})
-        print(f"{lab}: {e.size[0]}x{e.size[1]} (aspect {e.width / e.height:.3f} vs {orig.width / orig.height:.3f}), "
-              f"{report['passes'][-1]['changed_pct']}% changed, {len(regs)} regions -> diff_{i}.jpg, changes_{i}.jpg")
-    stack([orig] + [Image.open(p).convert("RGB") for p in a.edits], ["original"] + labels).save(out / "before_after.jpg", quality=88)
+        log.append(f"{lab}: {e.size[0]}x{e.size[1]} (aspect {e.width / e.height:.3f} vs {orig.width / orig.height:.3f}), "
+                   f"{report['passes'][-1]['changed_pct']}% changed, {len(regs)} regions -> diff_{i}.jpg, changes_{i}.jpg")
+    edit_imgs = [Image.open(p).convert("RGB") for p in a.edits]
+    stack([orig] + edit_imgs, ["original"] + labels, width=a.width).save(out / "before_after.jpg", quality=88)
+    if a.crop:
+        report["crops"] = crop_sheets(orig, edit_imgs, labels, a.crop, out)
+        log.append("crops: " + ", ".join(report["crops"]))
+    if a.views:
+        report["views"] = views_sheet(orig, edit_imgs, labels, a.views, out, diffs)
+        log.append("per view % changed: " + ", ".join(f"{v['image']} v{v['view']} {v['changed_pct']}" for v in report["views"]) + " -> views.jpg")
     (out / "report.json").write_text(json.dumps(report, indent=2))
-    print("wrote", out / "before_after.jpg", "and report.json")
+    if a.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print("\n".join(log)); print("wrote", out / "before_after.jpg", "and report.json")
 
 
 if __name__ == "__main__":

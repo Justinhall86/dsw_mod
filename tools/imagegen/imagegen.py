@@ -20,7 +20,10 @@ import mimetypes
 import os
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
+import textwrap
 import time
 
 import requests
@@ -125,13 +128,73 @@ def model_record(key, model_id):
 
 def endpoint_pricing(key, model_id):
     """[(provider, 'unit: $cost', ...)] from /images/models/{author}/{slug}/endpoints."""
-    rec = get(f"/images/models/{model_id}/endpoints", key)
+    return endpoint_pricing_from(get(f"/images/models/{model_id}/endpoints", key))
+
+
+def endpoint_pricing_from(rec):
     out = []
     for ep in rec.get("endpoints", []):
         prices = [f"${p.get('cost_usd')}/{p.get('unit')}" + (f" @{p['variant']}" if p.get("variant") else "")
                   + ("" if p.get("billable") == "output_image" else f" ({p.get('billable')})") for p in ep.get("pricing", [])]
         out.append((ep.get("provider_name"), "; ".join(prices) or "n/a"))
     return out
+
+
+OBSERVED = OUT / ".observed_costs.json"   # model -> highest cost per image seen (keeps estimates honest)
+
+
+def observed_costs():
+    try:
+        return json.loads(OBSERVED.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def note_observed(model, cost_per_image):
+    if cost_per_image is None:
+        return
+    obs = observed_costs()
+    if cost_per_image > obs.get(model, 0):
+        obs[model] = cost_per_image
+        OUT.mkdir(parents=True, exist_ok=True)
+        OBSERVED.write_text(json.dumps(obs, indent=2), encoding="utf-8")
+
+
+def estimate_cost(key, model, n_images=1, n_refs=0, assume_tokens=2000, resolution=None):
+    """Worst-case USD for one call: the live price list (highest size tier; per-token prices x assume_tokens;
+    per-megapixel x 4.2 MP) and the highest cost per image seen so far. Returns (usd, explanation)."""
+    rec = get(f"/images/models/{model}/endpoints", key)
+    worst = 0.0
+    for ep in rec.get("endpoints", []):
+        per_img = 0.0
+        tiers = ep.get("pricing", [])
+        if resolution and any(str(p.get("variant", "")).lower() == str(resolution).lower() for p in tiers):
+            tiers = [p for p in tiers if not p.get("variant") or str(p["variant"]).lower() == str(resolution).lower()]
+        for pr in tiers:
+            c, unit, bill = float(pr.get("cost_usd") or 0), pr.get("unit"), pr.get("billable", "")
+            qty = {"image": 1, "megapixel": 4.2, "token": assume_tokens}.get(unit)
+            if qty is None:
+                raise Fail(f"{model}: unknown price unit '{unit}'; cannot estimate the cost")
+            if bill.startswith("input"):
+                per_img += c * qty * max(n_refs, 0) / max(n_images, 1)
+            else:
+                per_img = max(per_img, c * qty) if unit == "image" else per_img + c * qty
+        worst = max(worst, per_img)
+    est, how = worst * n_images, [f"price list worst case ${worst * n_images:.4f}"]
+    seen = observed_costs().get(model)
+    if seen:
+        est = max(est, seen * 1.1 * n_images)
+        how.append(f"seen ${seen:.4f}/image")
+    if est <= 0:
+        raise Fail(f"{model}: no usable price on its endpoints record")
+    return round(est, 4), "; ".join(how)
+
+
+def cheapest_image_price(pricing_rec):
+    """Lowest per-image output price across providers/tiers, or None if not priced per image."""
+    vals = [float(p.get("cost_usd") or 0) for ep in pricing_rec.get("endpoints", []) for p in ep.get("pricing", [])
+            if p.get("unit") == "image" and not str(p.get("billable", "")).startswith("input")]
+    return min(vals) if vals else None
 
 
 def ref_range(rec):
@@ -144,17 +207,34 @@ def cmd_models(a):
     models = list_models(key, refresh=a.refresh)
     if a.filter:
         models = [m for m in models if a.filter.lower() in (m["id"] + " " + m.get("name", "")).lower()]
-    pricing = {}
-    if not a.no_pricing:
+    if a.refs:
+        models = [m for m in models if ref_range(m)[1] > 0]
+    need_prices = not a.no_pricing or a.max_price is not None or a.sort == "price"
+    pricing, raw = {}, {}
+    if need_prices:
+        def both(mid):
+            rec = get(f"/images/models/{mid}/endpoints", key)
+            return rec, endpoint_pricing_from(rec)
         with cf.ThreadPoolExecutor(8) as ex:
-            futs = {ex.submit(endpoint_pricing, key, m["id"]): m["id"] for m in models}
+            futs = {ex.submit(both, m["id"]): m["id"] for m in models}
             for f in cf.as_completed(futs):
                 try:
-                    pricing[futs[f]] = f.result()
+                    raw[futs[f]], pricing[futs[f]] = f.result()
                 except Fail as e:
                     pricing[futs[f]] = [("?", str(e).splitlines()[0])]
+    low = {mid: cheapest_image_price(r) for mid, r in raw.items()}
+    if a.max_price is not None:
+        models = [m for m in models if low.get(m["id"]) is not None and low[m["id"]] <= a.max_price]
+    order = (lambda m: (low.get(m["id"]) is None, low.get(m["id"]) or 0, m["id"])) if a.sort == "price" else (lambda m: m["id"])
+    models = sorted(models, key=order)
+    if a.json:
+        print(json.dumps([{"id": m["id"], "name": m.get("name"), "refs": list(ref_range(m)),
+                           "params": {k: v for k, v in (m.get("supported_parameters") or {}).items() if k != "input_references"},
+                           "cheapest_per_image": low.get(m["id"]),
+                           "pricing": [f"{p}: {pr}" for p, pr in pricing.get(m["id"], [])]} for m in models], indent=1))
+        return 0
     print(f"{len(models)} image models on OpenRouter (live list; params = what each accepts besides the prompt)\n")
-    for m in sorted(models, key=lambda m: m["id"]):
+    for m in models:
         sp = m.get("supported_parameters") or {}
         lo, hi = ref_range(m)
         refs = "no refs" if hi == 0 else f"refs {lo}-{hi}" + ("  (needs a reference)" if lo > 0 else "")
@@ -295,12 +375,13 @@ def log_cost(row):
         w.writerow({c: row.get(c, "") for c in cols})
 
 
-def run_one(key, model, prompt, refs, params, outdir, stem, command, drop_unsupported=False):
+def run_one(key, model, prompt, refs, params, outdir, stem, command, drop_unsupported=False, timeout=300, quiet=False):
     rec = model_record(key, model)
     send, warns = check_params(rec, params, refs, drop_unsupported)
     for w in warns:
-        print("  note:", w)
-    resp = generate(key, model, prompt, refs, send)
+        if not quiet:
+            print("  note:", w)
+    resp = generate(key, model, prompt, refs, send, timeout=timeout)
     paths = save_images(resp, outdir, stem)
     cost = (resp.get("usage") or {}).get("cost")
     stamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -309,10 +390,19 @@ def run_one(key, model, prompt, refs, params, outdir, stem, command, drop_unsupp
             "cost_usd": cost, "usage": resp.get("usage"), "seconds": resp["_seconds"],
             "files": [p.name for p in paths], "response": response_meta(resp)}
     (outdir / f"{stem}.json").write_text(json.dumps(side, indent=2), encoding="utf-8")
+    note_observed(model, cost / max(len(paths), 1) if cost is not None else None)
     log_cost({"timestamp": stamp, "command": command, "model": model, "images": len(paths), "cost_usd": cost,
               "seconds": resp["_seconds"], "prompt": prompt[:200], "references": ";".join(side["references"]),
               "params": json.dumps(send), "files": ";".join(str(p.relative_to(OUT)) for p in paths)})
     return paths, cost
+
+
+def build_prompt(text, append=(), keep=()):
+    """Prompt + --prompt-append sentences + a 'Keep everything else exactly the same: ...' clause from --keep items."""
+    parts = [text.strip()] + [s.strip() for s in append if s.strip()]
+    if keep:
+        parts.append("Keep everything else exactly the same: " + ", ".join(k.strip() for k in keep if k.strip()) + ".")
+    return "\n".join(parts)
 
 
 def read_prompt(a):
@@ -325,7 +415,32 @@ def read_prompt(a):
         text = (a.prompt or "").strip()
     if not text:
         raise Fail("No prompt. Give it as an argument or with -f prompt.txt")
-    return text
+    return build_prompt(text, getattr(a, "prompt_append", None) or (), getattr(a, "keep", None) or ())
+
+
+def preview(key, model, prompt, refs, params, drop_unsupported):
+    """What a call would send and cost, without calling. Returns (estimate_usd, lines)."""
+    rec = model_record(key, model)
+    send, warns = check_params(rec, params, refs, drop_unsupported)
+    for r in refs:
+        to_data_url(r)                                  # same file checks as a real call
+    est, how = estimate_cost(key, model, int(send.get("n") or 1), len(refs), resolution=send.get("resolution"))
+    lines = [f"model: {model}", f"params sent: {json.dumps(send)}"] + [f"  not sent: {w}" for w in warns]
+    lines += [f"references ({len(refs)}): " + ", ".join(f"{pathlib.Path(r).name} ({pathlib.Path(r).stat().st_size / 1e6:.1f} MB)" for r in refs),
+              f"estimated cost: ${est:.4f} ({how})", "prompt:", textwrap.indent(prompt, "  ")]
+    return est, lines
+
+
+def run_check(original, edits, outdir, labels=None):
+    """Run the openrouter-image-edit skill's check_edit.py; returns its stdout (or a note if it is missing)."""
+    checker = HERE.parent.parent / ".claude" / "skills" / "openrouter-image-edit" / "scripts" / "check_edit.py"
+    if not checker.exists():
+        return f"(checker not found at {checker})"
+    cmd = [sys.executable, str(checker), str(original)] + [str(e) for e in edits] + ["-o", str(outdir)]
+    if labels:
+        cmd += ["--labels"] + list(labels)
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return (r.stdout.strip() or r.stderr.strip())
 
 
 def user_params(a):
@@ -340,12 +455,50 @@ def slug(model):
 def cmd_gen(a):
     key = api_key()
     prompt = read_prompt(a)
-    outdir = OUT / dt.date.today().isoformat()
-    stem = dt.datetime.now().strftime("%H%M%S") + "_" + slug(a.model)
-    paths, cost = run_one(key, a.model, prompt, a.ref, user_params(a), outdir, stem, "gen")
+    if a.dry_run or a.max_cost is not None:
+        est, lines = preview(key, a.model, prompt, a.ref, user_params(a), a.skip_unsupported)
+        if a.dry_run:
+            print("DRY RUN (nothing sent, nothing spent)\n" + "\n".join(lines))
+            return 0
+        if est > a.max_cost:
+            raise Fail(f"estimated cost ${est:.4f} is over --max-cost ${a.max_cost:.4f}; nothing sent")
+    outdir = pathlib.Path(a.out).resolve() if a.out else OUT / dt.date.today().isoformat()
+    stem = a.name or (dt.datetime.now().strftime("%H%M%S") + "_" + slug(a.model))
+    if any(outdir.glob(f"{stem}_*.*")) or (outdir / f"{stem}.json").exists():
+        raise Fail(f"{outdir / stem}_* already exists; pick another --name (nothing is overwritten)")
+    paths, cost = run_one(key, a.model, prompt, a.ref, user_params(a), outdir, stem, "gen",
+                          drop_unsupported=a.skip_unsupported, timeout=a.timeout, quiet=a.json)
+    copies = []
+    if a.copy_to:
+        dst = pathlib.Path(a.copy_to)
+        if len(paths) > 1 or a.copy_to.endswith(("/", os.sep)) or dst.is_dir():
+            dst.mkdir(parents=True, exist_ok=True)
+            copies = [dst / p.name for p in paths]
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            copies = [dst if dst.suffix else dst.with_suffix(paths[0].suffix)]
+        for src, d in zip(paths, copies):
+            if d.exists():
+                raise Fail(f"--copy-to target {d} already exists (nothing is overwritten); the image is saved at {src}")
+            shutil.copy(src, d)
+    check = None
+    if a.check:
+        if not a.ref:
+            check = "(--check needs a reference image to compare against)"
+        else:
+            check = run_check(a.ref[0], paths, outdir / f"{stem}_check")
+    if a.json:
+        print(json.dumps({"files": [str(p) for p in paths], "copies": [str(c) for c in copies], "cost_usd": cost,
+                          "sidecar": str(outdir / f"{stem}.json"),
+                          "check_dir": str(outdir / f"{stem}_check") if a.check and a.ref else None}, indent=1))
+        return 0
     for p in paths:
         print("saved", p)
+    for c in copies:
+        print("copied to", c)
     print(f"cost: ${cost}" if cost is not None else "cost: not reported")
+    if check:
+        print("check:", check)
     return 0
 
 
@@ -375,12 +528,25 @@ def cmd_compare(a):
     key = api_key()
     prompt = read_prompt(a)
     models = a.model or [DEFAULT_MODEL]
-    outdir = OUT / dt.date.today().isoformat() / ("compare_" + dt.datetime.now().strftime("%H%M%S"))
+    if a.dry_run or a.max_cost is not None:
+        total_est = 0.0
+        for m in models:
+            est, lines = preview(key, m, prompt, a.ref, user_params(a), True)
+            total_est += est
+            if a.dry_run:
+                print("\n".join(lines[:-2]) + "\n")       # prompt printed once below
+        if a.dry_run:
+            print(f"total estimate: ${total_est:.4f}\nprompt:\n" + textwrap.indent(prompt, "  ") + "\nDRY RUN: nothing sent, nothing spent")
+            return 0
+        if total_est > a.max_cost:
+            raise Fail(f"estimated total ${total_est:.4f} for {len(models)} models is over --max-cost ${a.max_cost:.4f}; nothing sent")
+    outdir = (pathlib.Path(a.out).resolve() if a.out else OUT / dt.date.today().isoformat()) / ("compare_" + dt.datetime.now().strftime("%H%M%S"))
     results, total = [], 0.0
     for m in models:
         print(f"{m} ...")
         try:
-            paths, cost = run_one(key, m, prompt, a.ref, user_params(a), outdir, slug(m), "compare", drop_unsupported=True)
+            paths, cost = run_one(key, m, prompt, a.ref, user_params(a), outdir, slug(m), "compare", drop_unsupported=True,
+                                  timeout=a.timeout)
             total += cost or 0
             print(f"  saved {', '.join(p.name for p in paths)}  cost ${cost}")
             results.append((m, paths, None))
@@ -423,6 +589,19 @@ def main(argv=None):
         p.add_argument("--quality", help="e.g. low, high (only if the model supports it)")
         p.add_argument("--output-format", help="png, jpeg or webp (only if the model supports it)")
         p.add_argument("--background", help="opaque or transparent (only if the model supports it)")
+        p.add_argument("--keep", action="append", default=[], metavar="ITEM",
+                       help='append "Keep everything else exactly the same: ITEM, ITEM." (repeat; name thin look-alike features)')
+        p.add_argument("--prompt-append", action="append", default=[], metavar="TEXT", help="append a sentence to the prompt (repeat)")
+        p.add_argument("--dry-run", action="store_true", help="show model, params, references, prompt and cost estimate; send nothing")
+        p.add_argument("--max-cost", type=float, metavar="USD", help="refuse if the estimated cost (compare: total) is higher")
+        p.add_argument("-o", "--out", metavar="DIR", help="output folder (default output/<date>/)")
+        p.add_argument("--timeout", type=int, default=300, metavar="SEC", help="seconds to wait per call (default 300)")
+        if not multi_model:
+            p.add_argument("--name", metavar="STEM", help="file stem: <STEM>_0.png + <STEM>.json (default <HHMMSS>_<model>)")
+            p.add_argument("--copy-to", metavar="PATH", help="also copy the result here (a file name, or a folder ending in /)")
+            p.add_argument("--check", action="store_true", help="run check_edit.py against the first reference into <out>/<stem>_check/")
+            p.add_argument("--skip-unsupported", action="store_true", help="drop options the model does not support (with a note) instead of failing")
+            p.add_argument("--json", action="store_true", help="print the result (files, cost, sidecar, check dir) as JSON only")
 
     g = sub.add_parser("gen", help="generate or edit an image"); add_gen_args(g, False); g.set_defaults(fn=cmd_gen)
     c = sub.add_parser("compare", help="same prompt and references to several models (unsupported options are skipped per model)")
@@ -431,6 +610,10 @@ def main(argv=None):
     m.add_argument("--filter", help="only models whose id or name contains this text")
     m.add_argument("--no-pricing", action="store_true", help="skip the per-model pricing lookups (faster)")
     m.add_argument("--refresh", action="store_true", help="ignore the 6-hour cache of the model list")
+    m.add_argument("--refs", action="store_true", help="only models that accept reference images (can edit)")
+    m.add_argument("--max-price", type=float, metavar="USD", help="only models whose cheapest per-image price is at most this")
+    m.add_argument("--sort", choices=["id", "price"], default="id", help="sort by id (default) or cheapest per-image price")
+    m.add_argument("--json", action="store_true", help="machine-readable list")
     m.set_defaults(fn=cmd_models)
     a = ap.parse_args(argv)
     try:

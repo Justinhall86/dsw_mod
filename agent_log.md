@@ -10,6 +10,12 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: imagegen control options (no game or mod files touched)
+
+- `gen`/`compare`: --dry-run, --max-cost, --keep, --prompt-append, -o, --timeout; `gen`: --name, --copy-to, --check, --skip-unsupported, --json. `models`: --refs, --max-price, --sort price, --json. Shared cost estimate (resolution-tier aware) in imagegen.py.
+- `task`: run --dry-run/--prompt-append/--keep/--no-check (diff check now automatic), check --crop/--views, record --verdicts-file/--finish/--copy-to, finish --copy-to/--cols, status --json, new `task caps` (logged, reopens a cap-stopped run) and `task list`.
+- check_edit.py: --crop, --views N (per-view % changed), --width, --json. Docs: tools/imagegen/README.md ("Control options", Auto mode), skill SKILL.md. Tested free paths + one $0.01 gen call.
+
 ## 2026-12-02: imagegen auto mode (`imagegen.py task ...`) (no game or mod files touched)
 
 - New `tools/imagegen/autotask.py` + `task` subcommand (run, check, record, status, finish, stop); existing commands unchanged. Task files in `tools/imagegen/tasks/` (first: `restore_emblem.yaml`). Procedure in `tools/imagegen/README.md` ("Auto mode"); pointers in CLAUDE.md and the openrouter-image-edit skill. Requirements: + pyyaml.
