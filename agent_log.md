@@ -12,7 +12,7 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 
 ## 2026-12-02: tools/imagegen, OpenRouter image generation CLI (no game or mod files touched)
 
-- New `tools/imagegen/` (`imagegen.py`, README, requirements, `.gitignore` for `.env` and `output/`, `test_inputs/teal_panel_test.png`). Commands `gen`, `models`, `compare`; default model `meta/muse-image`.
+- New `tools/imagegen/` (`imagegen.py`, README, requirements, `.gitignore` for `.env` and `output/`; the test image `test_inputs/teal_panel_test.png` is local only, caught by the root `*test*.*` ignore rule). Commands `gen`, `models`, `compare`; default model `meta/muse-image`.
 - The OpenRouter key was saved by the owner as a network secret for `openrouter.ai` on the cloud environment (the proxy injects it). It is not in the repo.
 - Tests on 2026-12-02: text-to-image $0.01, edit with reference $0.01, compare Muse + FLUX 3 Image Klein $0.018 (total $0.038). Error paths checked without spending.
 
