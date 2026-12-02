@@ -19,14 +19,19 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 OUT = os.path.abspath(argv[0])
 SPEC = {
     "hull_obj": os.path.join(PROJ, "03_blender", "hull", "body_hull.obj"),
-    "hull_tris": 1400, "planar_deg": 9,                 # decimate target: big facets like the concept
+    "hull_tris": 1400, "planar_deg": 12,
+    # v6: plates, crest overhang, side backplates, chin rib (0 / None switches each off)
+    "plate_inset": 0.13, "plate_raise": 0.06, "plate_min_area": 0.3, "rim_value": 4.2, "edge_amount": 0.2,
+    "crest_back": 0.7, "crest_up": 0.2, "crest_from_z": 7.3,
+    "backplate_island": 11, "backplate_scale": 2.1, "backplate_out": -0.22,
+    "rib_island": 8, "rib_thick": 1.3, "rib_out": 0.06,                 # decimate target: big facets like the concept
     "hull_scale": [1.0, 1.0, 1.0],
     # palette (linear RGB): dark neutral hull, light value range; accents
     "hull_dark": [0.028, 0.031, 0.036], "hull_light": [0.20, 0.21, 0.23],
     "teal": [0.05, 0.75, 0.62], "blue": [0.10, 0.45, 1.0],
     # housings: two Monument rings per side, stacked ("8"), caps inside
     "ring_island": 5, "ring_scale": 1.1, "cap_island": 7, "cap_scale": 0.9,
-    "housing_z": [6.05, 4.85], "housing_y": 0.15, "housing_out": 0.22,
+    "housing_z": [6.05, 4.85], "housing_y": 0.15, "housing_out": 0.42,
     # cannons: Overlord round barrels, pointing forward from each ring
     "cannon_islands": [2, 3, 4, 2], "cannon_scale": 0.55, "cannon_forward": 0.55,
     # panel: Kraken hex top plateau, on the upper front face
@@ -130,12 +135,59 @@ hull.data.transform(Matrix.Diagonal(Vector(SPEC["hull_scale"] + [1])))
 bpy.context.view_layer.objects.active = hull
 sm = hull.modifiers.new("smooth", "LAPLACIANSMOOTH"); sm.lambda_factor = 0.6; sm.iterations = 6
 bpy.ops.object.modifier_apply(modifier=sm.name)
+if SPEC.get("crest_back", 0):                          # crest overhang: shear the upper rear back (and a little up)
+    z0, top = SPEC.get("crest_from_z", 7.3), max(v.co.z for v in hull.data.vertices)
+    for v in hull.data.vertices:
+        t = max(0.0, (v.co.z - z0) / max(top - z0, 1e-3))
+        w = min(1.0, max(0.0, (v.co.y + 0.6) / 2.2))   # rear half only (nose is -y), front face keeps its slope
+        v.co.y += SPEC["crest_back"] * (t ** 1.5) * w
+        v.co.z += SPEC.get("crest_up", 0.0) * (t ** 1.5) * w
 n0 = len(hull.data.polygons)
 dec = hull.modifiers.new("dec", "DECIMATE"); dec.ratio = SPEC["hull_tris"] / n0
 bpy.ops.object.modifier_apply(modifier=dec.name)
 if SPEC.get("planar_deg", 0):                          # merge nearly coplanar facets into big flat plates, then re-triangulate
     pl = hull.modifiers.new("planar", "DECIMATE"); pl.decimate_type = "DISSOLVE"; pl.angle_limit = math.radians(SPEC["planar_deg"])
     bpy.ops.object.modifier_apply(modifier=pl.name)
+    if SPEC.get("plate_inset", 0):                     # big facets become raised plates with a bevelled rim (the concept's armour)
+        bmh = bmesh.new(); bmh.from_mesh(hull.data)
+        bmesh.ops.connect_verts_concave(bmh, faces=list(bmh.faces))      # concave facets -> convex pieces (insettable)
+        bmesh.ops.connect_verts_nonplanar(bmh, angle_limit=math.radians(4), faces=list(bmh.faces))
+        def convex_ok(f):
+            """Insetting a concave or tiny-edged n-gon throws vertices far out (spikes): only convex faces whose
+            centre is at least 3 rim widths from every edge."""
+            n = f.normal; vs_ = [l.vert.co for l in f.loops]; k = len(vs_)
+            for i in range(k):
+                if (vs_[i] - vs_[i - 1]).cross(vs_[(i + 1) % k] - vs_[i]).dot(n) < -1e-6:
+                    return False
+            c = f.calc_center_median()
+            for i in range(k):
+                e = vs_[(i + 1) % k] - vs_[i]
+                if e.length < 1e-6:
+                    return False
+                if (c - vs_[i]).cross(e).length / e.length < 3 * SPEC["plate_inset"]:
+                    return False
+            return True
+        _hj = json.load(open(os.path.join(os.path.dirname(SPEC["hull_obj"]), "body_hull.json")))
+        _pb = _hj["panel_box_uv"]; _ph = _hj["height_m"]; _pw = _hj["width_m"]
+        def on_panel(f):
+            """front-facing facets inside the glowing panel's box: no plate rim may cross the panel"""
+            c = f.calc_center_median()
+            u, v = c.x / _pw + 0.5, 1 - c.z / _ph
+            return f.normal.y < -0.25 and _pb[0] - 0.06 < u < _pb[2] + 0.06 and _pb[1] - 0.04 < v < _pb[3] + 0.04
+        big = [f for f in bmh.faces if f.calc_area() > SPEC.get("plate_min_area", 0.35) and convex_ok(f) and not on_panel(f)]
+        bmh.faces.index_update()
+        big_idx = {f.index for f in big}                 # indices now: adding a layer invalidates every BMFace reference
+        rim_layer = bmh.faces.layers.int.new("rim")
+        bmh.faces.ensure_lookup_table()
+        big = [bmh.faces[i] for i in sorted(big_idx)]
+        for f in bmh.faces:
+            f[rim_layer] = 0
+        res = bmesh.ops.inset_individual(bmh, faces=big, thickness=SPEC["plate_inset"], depth=SPEC.get("plate_raise", 0.05),
+                                         use_even_offset=False, use_relative_offset=False)
+        for f in res["faces"]:                           # the faces the inset created = the rims
+            f[rim_layer] = 1
+        print("plates inset:", len(big), "rim faces:", len(res["faces"]), "of", len(bmh.faces), flush=True)
+        bmh.to_mesh(hull.data); bmh.free()
     tr = hull.modifiers.new("tri", "TRIANGULATE"); bpy.ops.object.modifier_apply(modifier=tr.name)
 for p in hull.data.polygons:
     p.use_smooth = False
@@ -161,8 +213,11 @@ for poly in hull.data.polygons:
 import random as _r
 _rng = _r.Random(11)
 pa = hull.data.color_attributes.new("plate", "FLOAT_COLOR", "FACE")
+rim_attr = hull.data.attributes.get("rim")
 for i, poly in enumerate(hull.data.polygons):
     v = 1.0 + _rng.uniform(-1, 1) * SPEC.get("plate_variation", 0.22)
+    if rim_attr is not None and rim_attr.data[i].value:
+        v = SPEC.get("rim_value", 2.6)                 # bevelled rims: lighter, like worn plate edges
     pa.data[i].color = (v, v, v, 1)
 hm = bpy.data.materials.new("HullPaint"); nt = hm.node_tree; b = nt.nodes["Principled BSDF"]
 geo = nt.nodes.new("ShaderNodeNewGeometry")
@@ -172,7 +227,7 @@ grad = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position
 gz = nt.nodes.new("ShaderNodeMapRange"); gz.inputs["From Min"].default_value = 0.0; gz.inputs["From Max"].default_value = HH
 nt.links.new(grad.outputs["Z"], gz.inputs["Value"])
 base = nt.nodes.new("ShaderNodeMix"); base.data_type = "RGBA"
-base.inputs["A"].default_value = lin(SPEC["hull_dark"]); base.inputs["B"].default_value = lin(SPEC.get("hull_mid", [0.075, 0.08, 0.09]))
+base.inputs["A"].default_value = lin(SPEC["hull_dark"]); base.inputs["B"].default_value = lin(SPEC.get("hull_mid", [0.06, 0.064, 0.072]))
 nt.links.new(gz.outputs[0], base.inputs["Factor"])
 attr = nt.nodes.new("ShaderNodeAttribute"); attr.attribute_name = "plate"
 platev = nt.nodes.new("ShaderNodeMix"); platev.data_type = "RGBA"; platev.blend_type = "MULTIPLY"; platev.inputs["Factor"].default_value = 1.0
@@ -289,6 +344,42 @@ for li, (lx, lz, _) in enumerate(SPEC["lights"]):
 for s in lsrc:
     bpy.data.objects.remove(s, do_unlink=True)
 
+# side backplates behind each "8": Overlord curved plate, scaled up, facing outwards
+if SPEC.get("backplate_island") is not None:
+    bp_src = DN.extract(ovl, ovl_isl[SPEC["backplate_island"]], "bp_src"); bs_ = normalise(bp_src)
+    thin = min(range(3), key=lambda i: bs_[i])
+    zc = sum(SPEC["housing_z"]) / 2
+    hit, _n = surface((6, SPEC["housing_y"], zc), (-1, 0, 0))
+    xb = (hit.x if hit else 1.5) + SPEC.get("backplate_out", 0.04)
+    for side in (1, -1):
+        o = dup(bp_src, f"Backplate_{'R' if side > 0 else 'L'}")
+        rot = (0, 0, 90) if thin == 1 else ((0, 90, 0) if thin == 2 else (0, 0, 0))
+        place(o, SPEC.get("backplate_scale", 2.5), rot, (xb, SPEC["housing_y"], zc), mirror_x=side < 0)
+        parts.append((o.name, "Overlord", SPEC["backplate_island"], "raised side plate behind the cannon housings"))
+    bpy.data.objects.remove(bp_src, do_unlink=True)
+
+# chin rib: Cronos dark bar(s) down the front centreline of the lower body, following the surface
+if SPEC.get("rib_island") is not None:
+    chr_ = DN.load("Chronos"); chr_isl = DN.islands(chr_)
+    for s_ in chr_.material_slots:
+        recolour(s_.material)
+    rib_src = DN.extract(chr_, chr_isl[SPEC["rib_island"]], "rib_src"); rsz = normalise(rib_src)
+    long_r = max(range(3), key=lambda i: rsz[i])
+    segs = SPEC.get("rib_segments", [[0.9, 2.3], [2.3, 3.8]])
+    for k, (za, zb) in enumerate(segs):
+        pa_, _ = surface((0, -9, za), (0, 1, 0)); pb_, _ = surface((0, -9, zb), (0, 1, 0))
+        if not (pa_ and pb_):
+            continue
+        d = (pb_ - pa_); L = d.length
+        o = dup(rib_src, f"Rib_{k}")
+        sc_ = [SPEC.get("rib_thick", 1.3)] * 3; sc_[long_r] = L / rsz[long_r] * 1.08
+        o.data.transform(Matrix.Diagonal(Vector(sc_ + [1.0])))          # per-axis: length along the rib, thickness across
+        axis = Vector([1.0 if i == long_r else 0.0 for i in range(3)])
+        o.data.transform(axis.rotation_difference(d.normalized()).to_matrix().to_4x4())
+        o.data.transform(Matrix.Translation((pa_ + pb_) / 2 + Vector((0, -SPEC.get("rib_out", 0.06), 0))))
+        parts.append((o.name, "Chronos", SPEC["rib_island"], "chin rib down the front of the lower body"))
+    bpy.data.objects.remove(rib_src, do_unlink=True); bpy.data.objects.remove(chr_, do_unlink=True)
+
 # chin cone
 chin = DN.extract(mon, mon_isl[SPEC["chin_island"]], "Chin"); cs_ = normalise(chin)
 vs = [v.co for v in hull.data.vertices]; zmin = min(v.z for v in vs)
@@ -304,7 +395,7 @@ for d in (mon, ovl, krk):
 
 # housings, caps and barrels: their own lighter repaint (bare metal and rims), so the twin-cannon "8" reads on the dark hull
 done = {}
-for o in [o for o in bpy.data.objects if o.name.startswith(("Housing", "Cannon"))]:
+for o in [o for o in bpy.data.objects if o.name.startswith(("Housing", "Cannon", "Backplate", "Rib"))]:
     for sl in o.material_slots:
         m = sl.material
         if m.name not in done:

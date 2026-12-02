@@ -5,12 +5,13 @@ zooms, 3/4 front and back, and the model next to the concept.
 import json, os, sys
 from PIL import Image, ImageDraw, ImageFont
 src, prev, out = sys.argv[1], sys.argv[2], sys.argv[3]
+LABEL = sys.argv[4] if len(sys.argv) > 4 else "kitbash"
 os.makedirs(out, exist_ok=True)
 F = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"; FB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 def f(n, b=False): return ImageFont.truetype(FB if b else F, n)
 INK, MUTE, ACC = (25, 25, 28), (100, 100, 108), (176, 84, 30)
 NAME = {"Kraken": ("Kraken", "Atreides"), "Overlord": ("Overlord", "Harkonnen"), "Chronos": ("Cronos", "Corrino"), "Wraith": ("Wraith", "Smugglers"),
-        "Altar": ("Altar", "Fremen"), "Monument": ("Monument", "Ecaz"), "FolderRelay": ("Folder Relay", "Vernius"), "TV": ("Thorvald (vertical)", "kitbash v5")}
+        "Altar": ("Altar", "Fremen"), "Monument": ("Monument", "Ecaz"), "FolderRelay": ("Folder Relay", "Vernius"), "TV": ("Thorvald (vertical)", LABEL)}
 
 
 def top_sheet(img, title, sub, fname):
@@ -30,7 +31,7 @@ def top_sheet(img, title, sub, fname):
 
 a = Image.open(os.path.join(src, "top_alpha.png")).split()[3]
 top_sheet(Image.merge("RGB", [a.point(lambda v: 255 - v)] * 3), "Silhouette: top-down, one shared scale",
-          "Row 1: the 7 vanilla frigates (mesh x data.cdb scale). Row 2: the Thorvald vertical frigate (kitbash v5). Nose down.", "01_LINEUP_silhouette.png")
+          "Row 1: the 7 vanilla frigates (mesh x data.cdb scale). Row 2: the Thorvald vertical frigate (" + LABEL + "). Nose down.", "01_LINEUP_silhouette.png")
 top_sheet(Image.open(os.path.join(src, "top_grey.png")).convert("L").convert("RGB"), "Grey values: the same lineup",
           "Shipped textures (vanilla) and the baked texture set (Thorvald), turned to luminance.", "02_LINEUP_grey.png")
 
@@ -56,7 +57,7 @@ S.save(os.path.join(out, "03_LINEUP_ingame_camera.png"), optimize=True)
 T = 100; tiles = [("3/4 front (game camera pitch 46°)", "game_tq_front"), ("3/4 rear (game camera pitch 46°)", "game_tq_rear")]
 ims = [Image.open(os.path.join(prev, f"{n}.png")).convert("RGB") for _, n in tiles]
 S = Image.new("RGB", (sum(i.width for i in ims) + 20, ims[0].height + T), "white"); d = ImageDraw.Draw(S)
-d.text((20, 12), "Thorvald vertical frigate (kitbash v5), baked", font=f(30, True), fill=INK)
+d.text((20, 12), f"Thorvald vertical frigate ({LABEL}), baked", font=f(30, True), fill=INK)
 d.text((20, 54), "Orthographic, 13 m across each view, game-camera pitch, turned 35°.", font=f(18), fill=MUTE)
 x = 0
 for (t, _), im in zip(tiles, ims):
