@@ -10,6 +10,11 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: skill `openrouter-image-edit` (no game or mod files touched)
+
+- New `.claude/skills/openrouter-image-edit/`: SKILL.md (key/network setup, edit-prompt template, run, check, targeted follow-up, deliver, compare), `scripts/check_edit.py` (before/after stack, red diff overlay, before/after crops of changed regions, report.json; always against the original), `references/lessons.md` (API facts, Muse behaviour and limits, the drone-sheet edit case, prices). Listed in CLAUDE.md's Skills section.
+- Also this day: drone concept sheet edited for the owner (antennas, domes, hatches removed; 2 Muse passes, $0.02). Output in git-ignored `tools/imagegen/output/2026-12-02/`.
+
 ## 2026-12-02: tools/imagegen, OpenRouter image generation CLI (no game or mod files touched)
 
 - New `tools/imagegen/` (`imagegen.py`, README, requirements, `.gitignore` for `.env` and `output/`; the test image `test_inputs/teal_panel_test.png` is local only, caught by the root `*test*.*` ignore rule). Commands `gen`, `models`, `compare`; default model `meta/muse-image`.
