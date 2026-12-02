@@ -87,6 +87,13 @@ It writes `before_after.jpg` (all passes stacked), `diff_<i>.jpg` (changes tinte
   the total cost (sum of the passes' `usage.cost`).
 - Spend: tell the user before anything beyond a few cents (many variants, expensive models, 4K tiers).
 
+## Auto mode (unattended, criteria-judged)
+
+When the user wants a job run unattended ("auto mode", "keep trying until it's right", a task file in `tools/imagegen/tasks/`),
+use `imagegen.py task run/check/record/finish`. The tool holds the caps, the model ladder and the ledger; you judge each
+attempt against the written criteria. The exact procedure is in `tools/imagegen/README.md`, section "Auto mode". Follow it
+rather than looping `gen` by hand, so every attempt, verdict and cent is recorded.
+
 ## Comparing models
 
 ```

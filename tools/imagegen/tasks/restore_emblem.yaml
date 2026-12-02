@@ -1,0 +1,21 @@
+# Restore a crisp emblem on the latest Thorvald frigate candidate sheet (antennas, domes and hatches removed on 2026-12-02).
+# Run:  python tools/imagegen/imagegen.py task run tools/imagegen/tasks/restore_emblem.yaml
+name: restore_emblem
+chain: thorvald_frigate_candidate
+# git-ignored output of the 2026-12-02 clean-up edit (2 Muse passes); the run folder keeps its own copy as ref_1.png
+reference: ../output/2026-12-02/thorvald_frigate_candidate_clean.png
+prompt: |
+  Edit the attached image slightly: on the glowing teal panel of each view where the panel is visible, redraw the emblem
+  as a crisp, sharp-edged geometric triangle symbol: one large triangle made of smaller triangles, symmetric, with clean
+  straight edges, glowing in the same teal as the panel. Fix only the emblem.
+  Keep everything else exactly the same: the shape, outline, proportions and upright stance of every view, the panel
+  itself, the twin cannons, the hull colours and armour plates, the five-view layout, the dark background and the lighting.
+criteria:
+  - The emblem on the teal panel is a crisp geometric triangle symbol in every view where the panel is visible
+  - Nothing else changed (no visible unrequested change at normal viewing size)
+caps:
+  max_attempts: 4
+  max_spend_usd: 0.20
+ladder: [meta/muse-image, google/gemini-3.1-flash-image]
+params:
+  output_format: png

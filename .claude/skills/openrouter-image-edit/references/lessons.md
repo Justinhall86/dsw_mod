@@ -51,3 +51,12 @@ Add a dated line under the right heading whenever a run teaches something. Keep 
   replaces whatever key is sent).
 - The repo's root `.gitignore` ignores `*test*.*`, so files with "test" in the name are never committed.
 - `tools/imagegen/output/` (images, sidecars, cost log) is git-ignored. Copy finals the user wants to keep elsewhere.
+
+## Auto mode (2026-12-02)
+
+- First live task (`restore_emblem`): Muse restored a crisp emblem on all five views in one attempt ($0.01, 2.1 % changed), but
+  drew a different design (a triangle of 16 small triangles instead of the original three-part triangle) and a brighter glow.
+  "Crisp geometric triangle" was met literally; whether the design is right is taste, so it went to the owner as a taste flag.
+  Write the criterion more tightly (describe the emblem's structure) if the design itself must be kept.
+- Gemini 3.1 Flash Image is priced per output token ($6e-05) with no tokens-per-image figure; auto mode assumes 2,000 tokens
+  ($0.132) until it has seen a real cost.

@@ -10,6 +10,12 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: imagegen auto mode (`imagegen.py task ...`) (no game or mod files touched)
+
+- New `tools/imagegen/autotask.py` + `task` subcommand (run, check, record, status, finish, stop); existing commands unchanged. Task files in `tools/imagegen/tasks/` (first: `restore_emblem.yaml`). Procedure in `tools/imagegen/README.md` ("Auto mode"); pointers in CLAUDE.md and the openrouter-image-edit skill. Requirements: + pyyaml.
+- Hard caps enforced before each call (worst-case estimate from the live price list and the highest cost seen); verdict required before the next attempt; ladder switch after 2 fails per model; chain memory in `output/chains.json`.
+- Live test `restore_emblem`: 1 attempt (Muse), accepted, $0.01; run folder `tools/imagegen/output/tasks/restore_emblem/20261202-054327/` (git-ignored). The taste remark on attempt 1 was moved by hand from its note into `taste_flags` (logged in the ledger's events). Offline self-tests (cap stop, ladder switch, verdict guards) in `output/tasks/_selftest/`.
+
 ## 2026-12-02: skill `openrouter-image-edit` (no game or mod files touched)
 
 - New `.claude/skills/openrouter-image-edit/`: SKILL.md (key/network setup, edit-prompt template, run, check, targeted follow-up, deliver, compare), `scripts/check_edit.py` (before/after stack, red diff overlay, before/after crops of changed regions, report.json; always against the original), `references/lessons.md` (API facts, Muse behaviour and limits, the frigate-candidate sheet edit case, prices). Listed in CLAUDE.md's Skills section.

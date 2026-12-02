@@ -75,3 +75,66 @@ OpenRouter errors are reported with their message plus a hint (401 bad key, 402 
 | `size` | listed but undocumented (type "boolean"); the tool does not expose it |
 | Not supported | `seed`, `resolution`, `quality`, `background` |
 | Output seen | 1920 × 1280 for text-to-image; an edit keeps the reference's proportions (640 × 400 in → 1920 × 1200 out) |
+
+## Auto mode (`imagegen.py task ...`): unattended, criteria-judged image jobs
+
+For a job that should be generated, judged against written criteria, retried or escalated, and stopped by hard caps.
+Claude Code is the judge (it looks at each image); the tool makes each attempt, enforces the caps and the model ladder,
+refuses to continue until the last attempt has a verdict, and writes the same ledger, contact sheet and report every time.
+Nothing is ever deleted.
+
+### Task file (`tools/imagegen/tasks/<name>.yaml`)
+
+```yaml
+name: restore_emblem                     # run folders go to output/tasks/<name>/<timestamp>/
+chain: thorvald_frigate_candidate        # optional: tasks in a chain start on the model the chain last accepted
+reference: ../output/2026-12-02/thorvald_frigate_candidate_clean.png   # or references: [a.png, b.png]; relative to this file
+prompt: |                                # or prompt_file: prompt.txt
+  Edit the attached image slightly: ... Keep everything else exactly the same: ...
+criteria:                                # pass/fail facts, numbered 1..n in verdicts
+  - The emblem on the teal panel is a crisp geometric triangle symbol in every view where the panel is visible
+  - Nothing else changed (no visible unrequested change at normal viewing size)
+taste:                                   # optional: never judged, reported to the owner
+  - Does the new emblem feel like House Thorvald?
+caps: {max_attempts: 4, max_spend_usd: 0.20}   # hard stops (defaults 5 and $0.25)
+ladder: [meta/muse-image, google/gemini-3.1-flash-image]   # default: [meta/muse-image]
+attempts_per_model: 2                    # failed attempts on one model before the next rung (default 2)
+params: {output_format: png}             # passed where the model supports them
+assume_image_tokens: 2000                # cost estimate for models priced per token (Gemini) before one has been seen
+```
+
+### The loop (what Claude Code does when asked to "run this image task in auto mode")
+
+```
+export OPENROUTER_API_KEY=proxy-injected        # cloud session; on a PC the key comes from .env
+python tools/imagegen/imagegen.py task run    tools/imagegen/tasks/<name>.yaml   # new run folder + attempt 1
+python tools/imagegen/imagegen.py task check  <run_dir> --attempt N             # diff vs the original (changed-region crops)
+python tools/imagegen/imagegen.py task record <run_dir> --attempt N -v "1=pass: reason" -v "2=fail: reason" [--taste "..."] [--note "..."]
+python tools/imagegen/imagegen.py task run    <run_dir> [--prompt-file adjusted.txt] [--from-attempt N] [--note "why"]
+python tools/imagegen/imagegen.py task status <run_dir>
+python tools/imagegen/imagegen.py task finish <run_dir>                         # contact_sheet.jpg, report.md, winner/best_attempt
+python tools/imagegen/imagegen.py task stop   <run_dir> --reason "..."
+```
+
+1. `task run <task.yaml>` starts a run and makes attempt 1 on the first model of the ladder.
+2. Judge it: open the attempt image and `attempt<N>_check/` (`changes_1.jpg`, `before_after.jpg`), zoom where the criteria point.
+   Give **every** criterion a verdict with a one-line reason. Judge only facts. If you notice a matter of taste (a design
+   change, "looks more Spice Wars"), record it with `--taste`, never as a fail. "Nothing else changed" means no visible
+   unrequested change at normal size: every model redraws the whole image, so the diff is never zero.
+3. All pass: the run is accepted (and the chain remembers the model). Go to 6.
+4. Any fail: `task run <run_dir>` again. If the failure suggests a fix, write an adjusted prompt file and pass `--prompt-file`
+   (it is saved as `attempt<N>_prompt.txt` and flagged as changed). Retries edit the **original** by default; use
+   `--from-attempt N` only to build on an attempt (the original goes along as a second reference). After
+   `attempts_per_model` fails the tool moves to the next model and logs the switch.
+5. The tool stops by itself when the attempt cap is reached, the next call could cross the spend cap (it estimates the worst
+   case from the live price list and the highest cost seen for that model), or the ladder is used up.
+6. `task finish <run_dir>`, then send the user `contact_sheet.jpg` and `report.md` (and `winner.*` or `best_attempt.*`).
+
+Guards: a `.lock` stops two runs on one folder; `record` needs every criterion and refuses to overwrite without `--amend`;
+`run` refuses while the last attempt is unjudged or the run is accepted/stopped. Every attempt also goes into
+`output/cost_log.csv` (command `task:<name>`). The key is never written anywhere.
+
+Run folder: `task.yaml` (copy), `ledger.json`, `ref_<i>.*` (copies of the references), `attempt<N>.png`,
+`attempt<N>_prompt.txt`, `attempt<N>.json` (response record), `attempt<N>_check/`, `contact_sheet.jpg`, `report.md`,
+`winner.*` or `best_attempt.*`. `output/chains.json` holds each chain's accepted model; `output/.observed_costs.json`
+the highest cost per image seen per model.

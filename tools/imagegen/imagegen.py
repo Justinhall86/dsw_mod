@@ -394,7 +394,18 @@ def cmd_compare(a):
 
 # ------------------------------------------------------------------ CLI
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="imagegen", description="OpenRouter image generation (default model: meta/muse-image)")
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["task"]:                      # auto mode lives in autotask.py (see README "Auto mode")
+        import autotask
+        try:
+            return autotask.main(argv[1:])
+        except autotask.IG.Fail as e:
+            print("error:", e, file=sys.stderr)
+            return 2
+        except KeyboardInterrupt:
+            return 130
+    ap = argparse.ArgumentParser(prog="imagegen", description="OpenRouter image generation (default model: meta/muse-image)",
+                                 epilog="Auto mode (criteria-judged retries with hard caps): imagegen.py task -h")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def add_gen_args(p, multi_model):

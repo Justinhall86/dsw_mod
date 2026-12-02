@@ -60,6 +60,7 @@ Blender, converted with the HMD toolkit, wired into `data.cdb`, packed into a pa
   `dsw-custom-building` (custom building model into the game: static HMD, prefab, StructMOD, cdb path; and which buildings get a click window and how the Consignment Terminal got one).
 - `openrouter-image-edit`: edit or generate concept art through OpenRouter (`tools/imagegen`, default Meta Muse Image): key setup, edit prompts,
   `scripts/check_edit.py` to see what each pass changed, targeted follow-up passes, model compare and costs. Lessons in its `references/lessons.md`.
+  **Auto mode** ("run this image task in auto mode"): `tools/imagegen/imagegen.py task ...`, procedure in `tools/imagegen/README.md` ("Auto mode"); task files in `tools/imagegen/tasks/`.
 
 ## Project layout
 
