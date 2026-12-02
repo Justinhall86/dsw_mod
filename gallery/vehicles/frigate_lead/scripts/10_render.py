@@ -24,6 +24,8 @@ out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
 def _opt(flag, default):
     return tuple(sys.argv[sys.argv.index(flag) + 1].split(',')) if flag in sys.argv else default
 SET = _opt('--set', ('A', 'B')); TQ = _opt('--tq', SET)
+# --blend KEY=path.blend (repeat): a finished model instead of a parametric blockout (all its meshes, at in-game size)
+BLENDS = dict(x.split('=', 1) for i, x in enumerate(sys.argv) if i > 0 and sys.argv[i - 1] == '--blend')
 BLK = json.load(open(os.path.join(HERE, '..', 'blockouts', 'blockouts.json')))
 VANILLA = [s for s in SH.SHIPS if s['key'] != 'Thorvald']
 PITCH_X = 18.0           # metres between ship centres in a row
@@ -70,6 +72,16 @@ def add_vanilla(s):
 
 
 def add_blockout(key):
+    if key in BLENDS:
+        with bpy.data.libraries.load(os.path.abspath(BLENDS[key]), link=False) as (src, dst):
+            dst.objects = [n for n in src.objects]
+        objs = []
+        for o in dst.objects:
+            if o is not None and o.type == 'MESH':
+                bpy.context.scene.collection.objects.link(o)
+                o.data = o.data.copy(); o.data.transform(o.matrix_world); o.matrix_world.identity()
+                objs.append(o)
+        return objs
     b = BLK[key]
     if key == 'A2':
         return B2.build_v2(b['target_L'], b['target_W'], name='LeadA2')
@@ -85,7 +97,7 @@ def lineup(yaw=0.0, row_y=ROW_Y):
         at = ((i - 3) * PITCH_X, row_y / 2)
         place(add_vanilla(s), at, yaw); placed.append((s['key'], at))
     for j, k in enumerate(SET):
-        at = ((j - 0.5) * PITCH_X * 1.5, -row_y / 2)
+        at = (((j - (len(SET) - 1) / 2) * PITCH_X * 1.5), -row_y / 2)
         place(add_blockout(k), at, yaw); placed.append((k, at))
     return placed
 

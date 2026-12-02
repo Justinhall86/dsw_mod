@@ -10,6 +10,13 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: vertical Thorvald frigate, kitbash model v5 (nothing installed; no game or mod data touched)
+
+- New `model_projects/thorvald/thorvald_frigate_vertical/` (README is the index, with the parts list and next steps). Hull shaped from the concept's side and front silhouettes (visual hull, chamfered, smoothed, flat facets); parts: Monument rings, caps and chin cone, Overlord barrels and light plates (red -> blue), Kraken plating (box-projected); panel and emblem projected from the concept. All repainted dark neutral + teal/blue accents.
+- Baked to one mesh, one material, 1024 px Albedo / MetallicGlossAOEmiss / Normal; 3,960 tris; 5.49 x 6.06 x 10.79 m. `.blend` (packed) and unrigged `.fbx`. Sheets in `02_progress_photos/30_sheets/`.
+- `gallery/vehicles/frigate_lead/scripts/10_render.py` gained `--blend KEY=path.blend` (and centres a single ship in row 2); existing runs unchanged.
+- Decision row in `thorvald_frigate/HANDOFF.md`. Not rigged (Kraken rig 15 is the plan).
+
 ## 2026-12-02: imagegen control options (no game or mod files touched)
 
 - `gen`/`compare`: --dry-run, --max-cost, --keep, --prompt-append, -o, --timeout; `gen`: --name, --copy-to, --check, --skip-unsupported, --json. `models`: --refs, --max-price, --sort price, --json. Shared cost estimate (resolution-tier aware) in imagegen.py.

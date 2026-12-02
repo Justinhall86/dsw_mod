@@ -1,0 +1,17 @@
+{
+ "panel_box_uv": [
+  0.240625,
+  0.08660130718954248,
+  0.759375,
+  0.35947712418300654
+ ],
+ "chamfer": 0.42,
+ "height_m": 10.5,
+ "length_m": 6.071,
+ "width_m": 5.49,
+ "voxel_m": 0.06,
+ "verts": 56200,
+ "tris": 112396,
+ "front_centre_px": 160,
+ "barrel_opening_px": 14
+}
