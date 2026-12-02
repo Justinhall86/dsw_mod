@@ -10,6 +10,13 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-02: vertical Thorvald frigate v7, surface pass (nothing installed; no game or mod data touched)
+
+- New builder `thorvald_frigate_vertical/08_scripts/42_build_v7.py` (v6's `40_build.py` unchanged): same hull outline; plates with soft bevels on seams only; modelled recessed copper glass panel in a gunmetal frame, emblem as geometry; figure-8 cannon housings with clean barrels; round blue lenses; spindly lower parts and all vanilla parts removed. Colours: faction colour 0xB26E3C (data.cdb `Thorvald` `color`), gunmetal from `house_thorvald/art_direction.md`. 5,257 tris, 5.45 x 6.57 x 10.66 m.
+- Checks added: `70_diag_shading.py` (why v6 looked crumpled: baked normal map), `71_plate_map.py`, `72_silhouette_diff.py`.
+- `50_bake.py` fix: emissive mask had an unset Math input (0.5), so glow followed the colour's luminance. Re-baking v6 would now give it a stronger teal glow.
+- Baked set and FBX replaced; v6's archived in `thorvald_frigate_vertical/_archive/v6_baked/`. Sheets `02_progress_photos/32_sheets_v7/`. HANDOFF row added.
+
 ## 2026-12-02: vertical Thorvald frigate v6 (nothing installed)
 
 - `thorvald_frigate_vertical` v6: raised plates with lighter rims (convex facets inset; panel kept clear), crest overhang (rear top sheared back/up), Overlord #11 side backplates behind the "8" housings, Cronos #8 chin rib, tighter UV packing. 4,346 tris, 5.48 x 6.36 x 10.92 m. Baked set and FBX replaced (`Thorvald_FrigateV_baked.blend`, `05_fbx_export/Thorvald_FrigateV.fbx`); v5 sheets kept in `30_sheets/`, v6 in `31_sheets_v6/`.

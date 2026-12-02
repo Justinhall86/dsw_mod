@@ -1,0 +1,548 @@
+"""v7 surface pass: same silhouette as v6, but a few large smooth armour plates with soft bevels, a modelled glass panel,
+figure-8 cannon housings with clean twin barrels, round blue lights, House Thorvald colours. Live materials (bake: 50_bake.py).
+
+    <bpy python> 42_build_v7.py -- <out.blend> [spec.json]
+
+Why (see 02_progress_photos/16_v7_diag/diag_layers.jpg): v6's crumpled look came from (1) the baked normal map (Kraken
+plating box-projected + plate-rim triangles: 34 % of texels bent > 10 deg), (2) a random value on every triangle and
+light rim lines in the albedo, (3) flat shading of a decimated mesh. So here:
+  hull   = v6 hull steps up to the planar dissolve, then facets are grouped into plates (region growing by normal),
+           plate interiors are pulled flat, seams between plates are the only sharp edges and get a soft 2-segment bevel,
+           everything else is smooth-shaded; one value per plate, no Kraken overlay, no pointiness edges, no rims.
+  panel  = the hull is flattened under the concept's hexagon; a flat glass plate sits in a raised, bevelled frame;
+           the emblem (three-part triangle) is real geometry on the glass, so it stays crisp at any texture size.
+  cannon = per side one figure-8 plate (two circles with filleted waist, copper rim, recessed centre), a breech drum
+           in each circle and a clean barrel (collar, tube, muzzle sleeve, dark bore) pointing forward (-Y).
+  lights = round blue lenses in a gunmetal rim, flush on the lower front.
+  removed= Monument rings/caps/chin cone, Overlord barrels/light plates/backplates, Cronos chin rib (the spindly parts).
+Colours: House Thorvald faction colour 0xB26E3C (data.cdb faction Thorvald 'color'), gunmetal #2B2721 / #23201C
+(house_thorvald/art_direction.md). Blue lights stay blue (owner, 2026-12-02).
+Axes: x = width, y = length (nose to -Y), z = up, bottom at z = 0, metres.
+"""
+import json, math, os, sys, random
+HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE)
+argv = sys.argv[sys.argv.index("--") + 1:]
+OUT = os.path.abspath(argv[0])
+import bpy
+import bmesh
+import numpy as np
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+
+def cross2(a, b):
+    a = np.asarray(a); b = np.asarray(b)
+    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+
+
+def srgb2lin(h):
+    c = [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]
+    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+
+
+COPPER = srgb2lin(0xB26E3C)            # House Thorvald faction colour (data.cdb)
+GUN = srgb2lin(0x2B2721)               # gunmetal, light end (art_direction.md)
+GUN_D = srgb2lin(0x23201C)             # gunmetal, dark end
+SPEC = {
+    "hull_obj": os.path.join(PROJ, "03_blender", "hull", "body_hull.obj"),
+    "hull_tris": 360, "planar_deg": 6, "crest_back": 0.7, "crest_up": 0.2, "crest_from_z": 7.3,
+    # plates
+    "plate_deg": 14, "plate_min_area": 0.5, "plate_flatten": 1.0, "bevel_w": 0.07, "bevel_seg": 2,
+    "plate_variation": 0.07, "top_light": 2.0,
+    # copper colour mass: whole plates, picked by facing and height (side flanks around the cannons, crest band)
+    "copper_under_cannons": 0.25,      # plates under >= this share of the figure-8 area (rays from the side) are copper
+    "copper_crest": {"min_nz": 0.6, "z_frac": 0.86, "min_area": 0.5},   # big upward plates on the crest are copper
+    # panel (hexagon from the concept's front view)
+    "panel_frame_w": 0.2, "panel_frame_h": 0.12, "panel_recess": 0.04, "panel_simplify": 0.035,
+    "glass_centre": 0.6, "glass_edge": 0.07, "glass_glow": [0.85, 0.08], "frame_copper": False,   # deep copper glass, glow fades to the frame
+    "emblem_h": 1.15, "emblem_raise": 0.015, "emblem_drop": 0.0,
+    # cannons
+    "c8_R": 1.05, "c8_spacing": 1.8, "c8_z": 5.45, "c8_y": 0.15, "c8_t": 0.18, "c8_rim": 0.13, "c8_recess": 0.05,
+    "fillet_r": 0.35, "drum_r": 0.5, "drum_h": 0.32, "barrel_r": 0.27, "barrel_len": 2.6, "sleeve_len": 0.42,
+    # lights
+    "lights": [[0.32, 2.55]], "light_r": 0.24,
+}
+if len(argv) > 1:
+    SPEC.update(json.load(open(argv[1])))
+
+
+def lin4(c):
+    return (c[0], c[1], c[2], 1.0)
+
+
+def smooth_by_angle(me, deg, extra_sharp=()):
+    """all faces smooth; edges sharper than deg (and any in extra_sharp) marked sharp"""
+    bm = bmesh.new(); bm.from_mesh(me)
+    sharp = set(extra_sharp)
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(deg):
+            sharp.add(e.index)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    a = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    for i in range(len(me.edges)):
+        a.data[i].value = i in sharp
+
+
+def new_obj(name, bm, mat_list):
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    for m in mat_list:
+        me.materials.append(m)
+    return o
+
+
+def material(name, base, metal=0.5, rough=0.45, emit=None, strength=0.0):
+    m = bpy.data.materials.new(name); b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = lin4(base); b.inputs["Metallic"].default_value = metal
+    b.inputs["Roughness"].default_value = rough
+    if emit:
+        b.inputs["Emission Color"].default_value = lin4(emit); b.inputs["Emission Strength"].default_value = strength
+    return m
+
+
+def mirror_obj(o, name):
+    n = o.copy(); n.data = o.data.copy(); n.name = name; bpy.context.scene.collection.objects.link(n)
+    n.data.transform(Matrix.Scale(-1, 4, (1, 0, 0))); n.data.flip_normals()
+    return n
+
+
+# ------------------------------------------------------------------ hull (v6 steps up to the planar dissolve)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.obj_import(filepath=SPEC["hull_obj"], forward_axis="Y", up_axis="Z")
+hull = bpy.context.selected_objects[0]; hull.name = "Hull"
+bpy.context.view_layer.objects.active = hull
+sm = hull.modifiers.new("smooth", "LAPLACIANSMOOTH"); sm.lambda_factor = 0.6; sm.iterations = 6
+bpy.ops.object.modifier_apply(modifier=sm.name)
+z0, top = SPEC["crest_from_z"], max(v.co.z for v in hull.data.vertices)
+for v in hull.data.vertices:                              # crest overhang (as v6)
+    t = max(0.0, (v.co.z - z0) / max(top - z0, 1e-3)); w = min(1.0, max(0.0, (v.co.y + 0.6) / 2.2))
+    v.co.y += SPEC["crest_back"] * (t ** 1.5) * w; v.co.z += SPEC["crest_up"] * (t ** 1.5) * w
+bvh0 = BVHTree.FromObject(hull, bpy.context.evaluated_depsgraph_get())
+
+# ------------------------------------------------------------------ panel shape and plane (before the planar dissolve)
+hj = json.load(open(os.path.join(os.path.dirname(SPEC["hull_obj"]), "body_hull.json")))
+HW, HH = hj["width_m"], hj["height_m"]
+from PIL import Image as PImage
+from scipy.spatial import ConvexHull
+pm = np.array(PImage.open(os.path.join(os.path.dirname(SPEC["hull_obj"]), "panel_mask.png")).convert("L")) > 127
+ys_, xs_ = np.nonzero(pm); Hpx, Wpx = pm.shape
+pts = np.stack([(xs_ / Wpx - 0.5) * HW, (1 - ys_ / Hpx) * HH], 1)          # (x, z) in metres
+ch = pts[ConvexHull(pts).vertices]
+
+
+def dp(poly, eps):
+    """Douglas-Peucker on a closed polygon"""
+    def rec(p):
+        if len(p) < 3:
+            return list(p)
+        a, b = p[0], p[-1]; ab = b - a; L = np.linalg.norm(ab) + 1e-9
+        d = np.abs(cross2(ab, p - a)) / L; i = int(np.argmax(d))
+        return rec(p[:i + 1])[:-1] + rec(p[i:]) if d[i] > eps else [a, b]
+    i0 = int(np.argmax(poly[:, 1])); p = np.roll(poly, -i0, 0); p = np.vstack([p, p[:1]])
+    j = int(np.argmax(np.linalg.norm(p - p[0], axis=1)))          # split the closed loop at the far point
+    return np.array(rec(p[:j + 1])[:-1] + rec(p[j:])[:-1])
+
+
+hexa = dp(ch, SPEC["panel_simplify"] * HW)
+print("panel polygon:", len(hexa), "corners", flush=True)
+cx_, cz_ = pts.mean(0)
+hits = []
+for gx in np.linspace(-1, 1, 7):
+    for gz in np.linspace(-1, 1, 7):
+        x = cx_ + gx * (hexa[:, 0].max() - hexa[:, 0].min()) * 0.4; z = cz_ + gz * (hexa[:, 1].max() - hexa[:, 1].min()) * 0.4
+        h = bvh0.ray_cast(Vector((x, -20, z)), Vector((0, 1, 0)))
+        if h[0]:
+            hits.append(np.array(h[0]))
+hits = np.array(hits); pc = hits.mean(0); _, _, vt = np.linalg.svd(hits - pc); pn = vt[2]
+if pn[1] > 0:
+    pn = -pn                                                # outward = towards the nose
+PN, PC = Vector(pn), Vector(pc)
+EU = (Vector((1, 0, 0)) - PN * PN.x).normalized(); EV = PN.cross(EU)
+if EV.z < 0:
+    EV = -EV
+
+
+def on_plane(x, z):
+    """the front ray through (x, z) meets the panel plane here"""
+    y = PC.y - (PN.x * (x - PC.x) + PN.z * (z - PC.z)) / PN.y
+    return Vector((x, y, z))
+
+
+P2 = np.array([[(on_plane(x, z) - PC).dot(EU), (on_plane(x, z) - PC).dot(EV)] for x, z in hexa])
+if cross2(P2[1] - P2[0], P2[2] - P2[1]) < 0:
+    P2 = P2[::-1]
+
+
+def offset_poly(P, d):
+    """convex polygon, CCW: move every edge outwards by d (miter corners)"""
+    n = len(P); lines = []
+    for i in range(n):
+        a, b = P[i], P[(i + 1) % n]; t = (b - a) / np.linalg.norm(b - a); nrm = np.array([t[1], -t[0]])
+        lines.append((a + nrm * d, t))
+    out = []
+    for i in range(n):
+        (p1, t1), (p2, t2) = lines[i - 1], lines[i]
+        A = np.array([t1, -t2]).T; s = np.linalg.solve(A, p2 - p1); out.append(p1 + t1 * s[0])
+    return np.array(out)
+
+
+def inside(P, q):
+    n = len(P)
+    return all(cross2(P[(i + 1) % n] - P[i], q - P[i]) >= 0 for i in range(n))
+
+
+glass2 = offset_poly(P2, -SPEC["panel_frame_w"] / 2); outer2 = offset_poly(P2, SPEC["panel_frame_w"] / 2)
+flat2 = offset_poly(P2, SPEC["panel_frame_w"] / 2 + 0.06)
+moved = 0
+for v in hull.data.vertices:                                 # flatten the hull under the panel, just behind the glass
+    q = v.co - PC; d = q.dot(PN)
+    if d > -0.9 and inside(flat2, np.array([q.dot(EU), q.dot(EV)])) and d > -SPEC["panel_recess"]:
+        v.co -= PN * (d + SPEC["panel_recess"]); moved += 1
+print("panel: hull verts flattened", moved, flush=True)
+# decimate AFTER the flatten, hard: the concept is a low-poly faceted hull, so few big triangles = long straight seams
+dec = hull.modifiers.new("dec", "DECIMATE"); dec.ratio = SPEC["hull_tris"] / len(hull.data.polygons)
+bpy.ops.object.modifier_apply(modifier=dec.name)
+
+pl = hull.modifiers.new("planar", "DECIMATE"); pl.decimate_type = "DISSOLVE"; pl.angle_limit = math.radians(SPEC["planar_deg"])
+bpy.ops.object.modifier_apply(modifier=pl.name)
+
+# ------------------------------------------------------------------ plates: region growing by normal
+bm = bmesh.new(); bm.from_mesh(hull.data)
+bmesh.ops.triangulate(bm, faces=list(bm.faces))
+bm.faces.ensure_lookup_table(); bm.edges.ensure_lookup_table(); bm.verts.ensure_lookup_table()
+region = [-1] * len(bm.faces); rnorm, rarea = [], []
+for f in sorted(bm.faces, key=lambda f: -f.calc_area()):
+    if region[f.index] >= 0:
+        continue
+    rid = len(rnorm); region[f.index] = rid; acc = f.normal * f.calc_area(); area = f.calc_area(); stack = [f]
+    while stack:
+        g = stack.pop()
+        for e in g.edges:
+            for h in e.link_faces:
+                if region[h.index] < 0 and h.normal.angle(acc.normalized(), 3.14) < math.radians(SPEC["plate_deg"]):
+                    region[h.index] = rid; acc = acc + h.normal * h.calc_area(); area += h.calc_area(); stack.append(h)
+    rnorm.append(acc.normalized()); rarea.append(area)
+# merge small regions into the most similar neighbour
+for _ in range(20):
+    rarea = [0.0] * len(rnorm); acc = [Vector() for _ in rnorm]
+    for f in bm.faces:
+        rarea[region[f.index]] += f.calc_area(); acc[region[f.index]] += f.normal * f.calc_area()
+    rnorm = [a.normalized() if a.length else Vector((0, 0, 1)) for a in acc]
+    small = [r for r in range(len(rnorm)) if 0 < rarea[r] < SPEC["plate_min_area"]]
+    if not small:
+        break
+    remap = {}
+    for r in small:
+        nb = {}
+        for f in bm.faces:
+            if region[f.index] != r:
+                continue
+            for e in f.edges:
+                for h in e.link_faces:
+                    rr = region[h.index]
+                    if rr != r and rr not in remap:
+                        nb[rr] = nb.get(rr, 0) + e.calc_length()
+        if nb:
+            remap[r] = min(nb, key=lambda rr: rnorm[r].angle(rnorm[rr], 3.14) - 0.02 * nb[rr])
+    if not remap:
+        break
+    region = [remap.get(r, r) for r in region]
+used = sorted(set(region)); ren = {r: i for i, r in enumerate(used)}; region = [ren[r] for r in region]
+NR = len(used)
+# region planes, pull plate interiors flat
+cent = [Vector() for _ in range(NR)]; area = [0.0] * NR; acc = [Vector() for _ in range(NR)]
+for f in bm.faces:
+    r = region[f.index]; a = f.calc_area(); cent[r] += f.calc_center_median() * a; area[r] += a; acc[r] += f.normal * a
+cent = [c / max(a, 1e-9) for c, a in zip(cent, area)]; rn = [a.normalized() for a in acc]
+for v in bm.verts:
+    rs = {region[f.index] for f in v.link_faces}
+    if len(rs) == 1:
+        r = rs.pop(); d = (v.co - cent[r]).dot(rn[r]); v.co -= rn[r] * d * SPEC["plate_flatten"]
+seams = [e for e in bm.edges if len(e.link_faces) == 2 and region[e.link_faces[0].index] != region[e.link_faces[1].index]]
+print("plates:", NR, "seam edges:", len(seams), flush=True)
+lay = bm.faces.layers.int.new("plate_id")
+bm.faces.ensure_lookup_table()
+for f in bm.faces:
+    f[lay] = region[f.index]
+bm.edges.index_update(); seam_idx = {e.index for e in seams}
+bm.to_mesh(hull.data); bm.free()
+me = hull.data
+bw = me.attributes.get("bevel_weight_edge") or me.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
+for i in range(len(me.edges)):
+    bw.data[i].value = 1.0 if i in seam_idx else 0.0
+smooth_by_angle(me, 179, extra_sharp=seam_idx)            # sharp only at seams
+bev = hull.modifiers.new("bevel", "BEVEL"); bev.limit_method = "WEIGHT"; bev.width = SPEC["bevel_w"]; bev.segments = SPEC["bevel_seg"]
+bev.harden_normals = True; bev.profile = 0.6; bev.miter_outer = "MITER_ARC"; bev.use_clamp_overlap = True
+bpy.ops.object.modifier_apply(modifier=bev.name)
+_bm = bmesh.new(); _bm.from_mesh(me)                     # the bevel leaves zero-area slivers at tight corners: dissolve them
+_n0 = len(_bm.faces); bmesh.ops.dissolve_degenerate(_bm, dist=2e-3, edges=list(_bm.edges)); _bm.to_mesh(me); _bm.free()
+print("degenerate faces removed:", _n0 - len(me.polygons), "custom normals:", me.has_custom_normals, flush=True)
+tr = hull.modifiers.new("tri", "TRIANGULATE"); tr.keep_custom_normals = True
+bpy.ops.object.modifier_apply(modifier=tr.name)
+# copper colour mass: whole plates. (1) the plates under each figure-8 (rays from the side over its area), (2) big upward crest plates
+pid = me.attributes["plate_id"]
+bvh = BVHTree.FromObject(hull, bpy.context.evaluated_depsgraph_get())
+copper = set(); hitcount = {}; ns = 0
+R8, d8 = SPEC["c8_R"], SPEC["c8_R"] * SPEC["c8_spacing"] / 2
+for f_ in np.linspace(-R8, R8, 9):
+    for u_ in np.linspace(-(d8 + R8), d8 + R8, 13):
+        if min(math.hypot(f_, u_ - d8), math.hypot(f_, u_ + d8)) > R8:
+            continue
+        ns += 1
+        for sx in (1, -1):                                  # both flanks (counted per side)
+            h = bvh.ray_cast(Vector((9 * sx, SPEC["c8_y"] - f_, SPEC["c8_z"] + u_)), Vector((-sx, 0, 0)))
+            if h[0]:
+                r = pid.data[h[2]].value; hitcount[r] = hitcount.get(r, 0) + 1
+for r, c in hitcount.items():
+    if SPEC.get("copper_under_cannons") and c / ns >= SPEC["copper_under_cannons"]:
+        copper.add(r)
+cc = SPEC.get("copper_crest")
+if cc:
+    for r in range(NR):
+        if rn[r].z > cc["min_nz"] and cent[r].z > cc["z_frac"] * max(v.co.z for v in me.vertices) and area[r] > cc["min_area"]:
+            copper.add(r)
+print("copper plates:", sorted(copper), "hits under the 8:", hitcount, flush=True)
+rng = random.Random(7); pval = [1.0 + rng.uniform(-1, 1) * SPEC["plate_variation"] for _ in range(NR)]
+pa = me.color_attributes.new("plate", "FLOAT_COLOR", "FACE")
+for i in range(len(me.polygons)):
+    r = pid.data[i].value; cu = 1.0 if r in copper else 0.0
+    pa.data[i].color = (pval[r], cu, 0.0, 1.0)
+
+# ------------------------------------------------------------------ hull material: gunmetal / copper, soft top light
+hm = bpy.data.materials.new("HullPaint"); nt = hm.node_tree; b = nt.nodes["Principled BSDF"]
+geo = nt.nodes.new("ShaderNodeNewGeometry"); sxyz = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sxyz.inputs[0])
+gz = nt.nodes.new("ShaderNodeMapRange"); gz.inputs["From Max"].default_value = HH * 1.05; nt.links.new(sxyz.outputs["Z"], gz.inputs["Value"])
+att = nt.nodes.new("ShaderNodeAttribute"); att.attribute_name = "plate"; sep = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(att.outputs["Color"], sep.inputs[0])
+def ramp(lo, hi):
+    m = nt.nodes.new("ShaderNodeMix"); m.data_type = "RGBA"; m.inputs["A"].default_value = lin4(lo); m.inputs["B"].default_value = lin4(hi)
+    nt.links.new(gz.outputs[0], m.inputs["Factor"]); return m
+g_r = ramp(GUN_D, [c * SPEC["top_light"] for c in GUN]); c_r = ramp([c * 0.55 for c in COPPER], [min(1, c * 1.15) for c in COPPER])
+mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; nt.links.new(sep.outputs["Green"], mix.inputs["Factor"])
+nt.links.new(g_r.outputs["Result"], mix.inputs["A"]); nt.links.new(c_r.outputs["Result"], mix.inputs["B"])
+mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1.0
+nt.links.new(mix.outputs["Result"], mul.inputs["A"]); nt.links.new(sep.outputs["Red"], mul.inputs["B"])
+nt.links.new(mul.outputs["Result"], b.inputs["Base Color"])
+mt = nt.nodes.new("ShaderNodeMapRange"); mt.inputs["To Min"].default_value = 0.55; mt.inputs["To Max"].default_value = 0.7
+nt.links.new(sep.outputs["Green"], mt.inputs["Value"]); nt.links.new(mt.outputs[0], b.inputs["Metallic"])
+rg = nt.nodes.new("ShaderNodeMapRange"); rg.inputs["To Min"].default_value = 0.42; rg.inputs["To Max"].default_value = 0.5
+nt.links.new(sep.outputs["Green"], rg.inputs["Value"]); nt.links.new(rg.outputs[0], b.inputs["Roughness"])
+me.materials.append(hm)
+
+M_GUN = material("Gunmetal", [c * 5.0 for c in GUN], metal=0.7, rough=0.38)          # parts: a step lighter than the hull
+M_GUN_D = material("GunmetalDark", GUN_D, metal=0.6, rough=0.45)
+M_CU = material("CopperTrim", COPPER, metal=0.7, rough=0.45)
+M_BORE = material("Bore", [0.004, 0.004, 0.004], metal=0.0, rough=0.8)
+M_GLASS = bpy.data.materials.new("PanelGlass")
+M_EMB = material("Emblem", [min(1, c * 1.7) for c in COPPER], metal=0.0, rough=0.3, emit=[min(1, c * 1.7) for c in COPPER], strength=3.0)
+M_BLUE = material("BlueLight", [0.10, 0.45, 1.0], metal=0.0, rough=0.2, emit=[0.10, 0.45, 1.0], strength=3.0)
+parts = []
+
+# ------------------------------------------------------------------ panel: frame, glass, emblem
+def P3(u, v, h):
+    return PC + EU * float(u) + EV * float(v) + PN * float(h)
+
+
+# the glass sits in front of any hull left under it (rays back along -PN over the glass area)
+prot = -1.0
+for a_ in np.linspace(0.05, 0.95, 9):
+    for b_ in np.linspace(0.05, 0.95, 9):
+        q = glass2.min(0) + (glass2.max(0) - glass2.min(0)) * np.array([a_, b_])
+        if not inside(glass2, q):
+            continue
+        h = bvh.ray_cast(PC + EU * float(q[0]) + EV * float(q[1]) + PN * 2.0, -PN)
+        if h[0]:
+            prot = max(prot, (h[0] - PC).dot(PN))
+shift = max(0.0, prot + 0.015); PC = PC + PN * shift
+print("panel: glass moved out by", round(shift, 3), flush=True)
+bmp = bmesh.new(); n = len(P2); fh = SPEC["panel_frame_h"]
+ring_in_lo = [bmp.verts.new(P3(*glass2[i], 0.0)) for i in range(n)]
+ring_in_hi = [bmp.verts.new(P3(*glass2[i], fh)) for i in range(n)]
+ring_out_hi = [bmp.verts.new(P3(*outer2[i], fh)) for i in range(n)]
+ring_out_lo = [bmp.verts.new(P3(*outer2[i], -0.45 - shift)) for i in range(n)]
+top_edges = []
+for i in range(n):
+    j = (i + 1) % n
+    bmp.faces.new((ring_in_lo[i], ring_in_lo[j], ring_in_hi[j], ring_in_hi[i]))            # inner wall
+    bmp.faces.new((ring_in_hi[i], ring_in_hi[j], ring_out_hi[j], ring_out_hi[i]))          # frame top
+    bmp.faces.new((ring_out_hi[i], ring_out_hi[j], ring_out_lo[j], ring_out_lo[i]))        # outer wall
+bmp.normal_update()
+for f in bmp.faces:                                         # outward normals: frame top faces +PN
+    c = f.calc_center_median()
+    if (c - PC).dot(PN) > fh - 1e-3 and f.normal.dot(PN) < 0:
+        f.normal_flip()
+bmesh.ops.recalc_face_normals(bmp, faces=list(bmp.faces))
+be = [e for e in bmp.edges if all(((v.co - PC).dot(PN) > fh - 1e-3) for v in e.verts) or
+      (all(abs((v.co - PC).dot(PN)) < 1e-3 for v in e.verts))]
+be = [e for e in bmp.edges if all(((v.co - PC).dot(PN) > fh - 1e-3) for v in e.verts) and len(e.link_faces) == 2 and e.calc_face_angle(0) > 0.5]
+bmesh.ops.bevel(bmp, geom=be, offset=0.035, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+frame = new_obj("PanelFrame", bmp, [M_GUN]); smooth_by_angle(frame.data, 50)
+# copper trim on the frame top (faces facing PN)
+frame.data.materials.append(M_CU)
+for p in frame.data.polygons:
+    if SPEC["frame_copper"] and p.normal.dot(PN) > 0.6:
+        p.material_index = 1
+parts.append(("PanelFrame", "modelled", "-", "raised bevelled frame around the glass, gunmetal (copper top: frame_copper)"))
+# glass: radial UV for a deeper centre-to-edge glow
+bmg = bmesh.new(); gv = [bmg.verts.new(P3(*glass2[i], -0.01)) for i in range(n)]
+gc = bmg.verts.new(P3(*glass2.mean(0), -0.01))
+for i in range(n):
+    bmg.faces.new((gc, gv[i], gv[(i + 1) % n]))
+bmg.normal_update()
+for f in bmg.faces:
+    if f.normal.dot(PN) < 0:
+        f.normal_flip()
+gcol = bmg.verts.layers.float_color.new("glassgrad")       # 0 at the centre, 1 at the frame (an attribute survives the bake's join)
+bmg.verts.ensure_lookup_table()
+for i in range(len(bmg.verts)):                           # by index: gc was created last (index n)
+    bmg.verts[i][gcol] = (0.0, 0.0, 0.0, 1.0) if i == n else (1.0, 1.0, 1.0, 1.0)
+glass = new_obj("PanelGlass", bmg, [M_GLASS]); smooth_by_angle(glass.data, 179)
+gnt = M_GLASS.node_tree; gb = gnt.nodes["Principled BSDF"]
+guv = gnt.nodes.new("ShaderNodeAttribute"); guv.attribute_name = "glassgrad"; gs = gnt.nodes.new("ShaderNodeSeparateXYZ"); gnt.links.new(guv.outputs["Vector"], gs.inputs[0])
+gr = gnt.nodes.new("ShaderNodeMix"); gr.data_type = "RGBA"
+gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in COPPER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in COPPER])
+gnt.links.new(gs.outputs["X"], gr.inputs["Factor"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Base Color"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Emission Color"])
+ges = gnt.nodes.new("ShaderNodeMapRange"); ges.inputs["To Min"].default_value = SPEC["glass_glow"][0]; ges.inputs["To Max"].default_value = SPEC["glass_glow"][1]
+gnt.links.new(gs.outputs["X"], ges.inputs["Value"]); gnt.links.new(ges.outputs[0], gb.inputs["Emission Strength"])
+gb.inputs["Roughness"].default_value = 0.12; gb.inputs["Coat Weight"].default_value = 1.0 if "Coat Weight" in gb.inputs else 0; gb.inputs["Metallic"].default_value = 0.0
+parts.append(("PanelGlass", "modelled", "-", "flat glass, house copper, glow strongest at the centre"))
+# emblem: three triangles (the concept's three-part triangle), raised a little off the glass
+bme = bmesh.new(); H_e = SPEC["emblem_h"]; W_e = H_e * 1.155; ec = np.array([(glass2[:, 0].min() + glass2[:, 0].max()) / 2, glass2.mean(0)[1] - SPEC["emblem_drop"] + 0.04])
+A = ec + np.array([0, H_e * 2 / 3]); B = ec + np.array([-W_e / 2, -H_e / 3]); C = ec + np.array([W_e / 2, -H_e / 3])
+mid = lambda p, q: (p + q) / 2
+for tri in ((A, mid(A, B), mid(A, C)), (mid(A, B), B, mid(B, C)), (mid(A, C), mid(B, C), C)):
+    tc = sum(tri) / 3; tri = [tc + (p - tc) * 0.86 for p in tri]
+    lo = [bme.verts.new(P3(p[0], p[1], -0.005)) for p in tri]; hi = [bme.verts.new(P3(p[0], p[1], SPEC["emblem_raise"])) for p in tri]
+    bme.faces.new(hi)
+    for i in range(3):
+        bme.faces.new((lo[i], lo[(i + 1) % 3], hi[(i + 1) % 3], hi[i]))
+bme.normal_update()
+bmesh.ops.recalc_face_normals(bme, faces=list(bme.faces))
+emb = new_obj("Emblem", bme, [M_EMB]); smooth_by_angle(emb.data, 30)
+parts.append(("Emblem", "modelled", "-", "three-part triangle, emissive bright copper, real geometry"))
+
+
+# ------------------------------------------------------------------ figure-8 cannon housings + twin barrels (right side; mirrored)
+def eight_outline(R, d, rf, k=22, kf=6):
+    """CCW outline in (f, u): circles at (0, +d) and (0, -d), radius R, waist filleted with radius rf"""
+    h = math.sqrt((R + rf) ** 2 - d ** 2); g = math.atan2(d, h); pts = []
+    for t in np.linspace(-g, math.pi + g, k):                                  # top circle, over the top
+        pts.append((R * math.cos(t), d + R * math.sin(t)))
+    for t in np.linspace(g, -g, kf)[1:-1]:                                     # left fillet (concave)
+        pts.append((-h + rf * math.cos(t), rf * math.sin(t)))
+    for t in np.linspace(math.pi - g, 2 * math.pi + g, k):                     # bottom circle, under the bottom
+        pts.append((R * math.cos(t), -d + R * math.sin(t)))
+    for t in np.linspace(math.pi + g, math.pi - g, kf)[1:-1]:                  # right fillet
+        pts.append((h + rf * math.cos(t), rf * math.sin(t)))
+    return pts
+
+
+def cyl(bm, p0, axis, r0, r1, L, seg, cap=True):
+    """cone/cylinder from p0 along axis (unit), radius r0 -> r1"""
+    rot = Vector((0, 0, 1)).rotation_difference(axis).to_matrix().to_4x4()
+    M = Matrix.Translation(p0 + axis * (L / 2)) @ rot
+    return bmesh.ops.create_cone(bm, cap_ends=cap, cap_tris=False, segments=seg, radius1=r0, radius2=r1, depth=L, matrix=M)
+
+
+R, d = SPEC["c8_R"], SPEC["c8_R"] * SPEC["c8_spacing"] / 2
+zc, yc = SPEC["c8_z"], SPEC["c8_y"]
+outline = eight_outline(R, d, SPEC["fillet_r"])
+# side plane: fit to hull hits over the outline area (right side, rays towards -x)
+sh = []
+for f_, u_ in outline + [(0, d), (0, -d), (0, 0)]:
+    h = bvh.ray_cast(Vector((9, yc - f_, zc + u_)), Vector((-1, 0, 0)))
+    if h[0]:
+        sh.append(np.array(h[0]))
+sh = np.array(sh); sc_ = sh.mean(0); _, _, vt = np.linalg.svd(sh - sc_); N8 = Vector(vt[2])
+if N8.x < 0:
+    N8 = -N8
+U8 = (Vector((0, 0, 1)) - N8 * N8.z).normalized(); F8 = N8.cross(U8)            # F8 ~ -y (forward)
+O8 = Vector((0, yc, zc)); O8 = O8 + N8 * (max((Vector(p) - O8).dot(N8) for p in sh) - 0.02)
+depth_back = max((Vector(p) - O8).dot(N8) for p in sh) - min((Vector(p) - O8).dot(N8) for p in sh) + 0.25
+print("figure-8 plane normal", [round(x, 2) for x in N8], "back depth", round(depth_back, 2), flush=True)
+W8 = lambda f_, u_, h_: O8 + F8 * f_ + U8 * u_ + N8 * h_
+t8 = SPEC["c8_t"]
+bm8 = bmesh.new(); k = len(outline)
+lo = [bm8.verts.new(W8(f_, u_, -depth_back)) for f_, u_ in outline]
+hi = [bm8.verts.new(W8(f_, u_, t8)) for f_, u_ in outline]
+for i in range(k):
+    bm8.faces.new((lo[i], lo[(i + 1) % k], hi[(i + 1) % k], hi[i]))
+topf = bm8.faces.new(hi)
+bm8.normal_update()
+if topf.normal.dot(N8) < 0:
+    for f in bm8.faces:
+        f.normal_flip()
+outer_top_edges = list(topf.edges)
+ins = bmesh.ops.inset_region(bm8, faces=[topf], thickness=SPEC["c8_rim"], depth=0.0, use_even_offset=True)
+rim_faces = ins["faces"]
+inner = topf
+for v in inner.verts:
+    v.co -= N8 * SPEC["c8_recess"]
+ins2 = bmesh.ops.inset_region(bm8, faces=[inner], thickness=0.04, depth=0.0, use_even_offset=True)   # step wall
+bm8.normal_update()
+for f in rim_faces:                                      # materials BEFORE the bevel (it rebuilds the faces next to the edges)
+    f.material_index = 1                                 # copper rim
+inner.material_index = 2                                 # dark recessed centre
+bmesh.ops.bevel(bm8, geom=outer_top_edges, offset=0.04, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+# breech drums and barrels
+for cu in (d, -d):
+    c0 = W8(0, cu, t8 - SPEC["c8_recess"])
+    r = cyl(bm8, c0, N8, R * SPEC["drum_r"], R * SPEC["drum_r"] * 0.94, SPEC["drum_h"], 28)
+    for f in {f for v in r["verts"] for f in v.link_faces}:
+        f.material_index = 0
+    bc = c0 + N8 * (SPEC["drum_h"] * 0.55)                  # barrel axis height above the plate
+    rb, Lb = SPEC["barrel_r"], SPEC["barrel_len"]
+    parts_ = [cyl(bm8, bc, F8, rb * 1.28, rb * 1.28, 0.32, 20),                          # collar at the drum
+              cyl(bm8, bc + F8 * 0.32, F8, rb, rb * 0.92, Lb - 0.32 - SPEC["sleeve_len"], 20),   # tube, slight taper
+              cyl(bm8, bc + F8 * (Lb - SPEC["sleeve_len"]), F8, rb * 1.22, rb * 1.16, SPEC["sleeve_len"], 20)]  # muzzle sleeve
+    for p_ in parts_:
+        for f in {f for v in p_["verts"] for f in v.link_faces}:
+            f.material_index = 0
+    # bore: the muzzle cap becomes a dark recess
+    tipc = bc + F8 * Lb
+    cap = min((f for v in parts_[2]["verts"] for f in v.link_faces if len(f.verts) > 4), key=lambda f: (f.calc_center_median() - tipc).length)
+    ib = bmesh.ops.inset_region(bm8, faces=[cap], thickness=rb * 0.35, depth=-0.18)
+    cap.material_index = 3
+    for f in ib["faces"]:
+        f.material_index = 3
+bm8.normal_update()
+eight = new_obj("Cannon8_R", bm8, [M_GUN, M_CU, M_GUN_D, M_BORE]); smooth_by_angle(eight.data, 40)
+eight_l = mirror_obj(eight, "Cannon8_L")
+parts += [("Cannon8_R", "modelled", "-", "figure-8 housing (copper rim, recessed centre), 2 breech drums, 2 barrels"),
+          ("Cannon8_L", "modelled", "-", "mirror of Cannon8_R")]
+
+# ------------------------------------------------------------------ blue lights: round lens in a gunmetal rim, flush on the lower front
+bml = bmesh.new()
+for lx, lz in SPEC["lights"]:
+    for side in (1, -1):
+        h = bvh.ray_cast(Vector((side * lx, -20, lz)), Vector((0, 1, 0)))
+        if not h[0]:
+            continue
+        p, nn = h[0], h[1]
+        if nn.y > 0:
+            nn = -nn
+        rl = SPEC["light_r"]
+        rim = cyl(bml, p - nn * 0.12, nn, rl * 1.3, rl * 1.22, 0.2, 20)
+        lens = cyl(bml, p - nn * 0.05, nn, rl, rl * 0.8, 0.2, 20)
+        for f in {f for v in lens["verts"] for f in v.link_faces}:
+            f.material_index = 1
+lights = new_obj("BlueLights", bml, [M_GUN, M_BLUE]); smooth_by_angle(lights.data, 40)
+parts.append(("BlueLights", "modelled", "-", "round blue lenses in gunmetal rims (replace the Overlord light plates)"))
+parts.append(("Hull", "concept", "side + front silhouettes", f"{NR} plates, copper plates {sorted(copper)}, soft bevels on seams only"))
+
+# ------------------------------------------------------------------ ground, report
+objs = [o for o in bpy.data.objects if o.type == "MESH"]
+zmin = min((o.matrix_world @ v.co).z for o in objs for v in o.data.vertices)
+for o in objs:
+    o.data.transform(Matrix.Translation((0, 0, -zmin)))
+pts = [(o.matrix_world @ v.co) for o in objs for v in o.data.vertices]
+mn = Vector([min(p[i] for p in pts) for i in range(3)]); mx = Vector([max(p[i] for p in pts) for i in range(3)])
+tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs)
+info = {"size_xyz_m": [round(v, 2) for v in (mx - mn)], "tris": tris, "objects": len(objs), "plates": NR,
+        "copper_plates": sorted(copper), "colours": {"copper_0xB26E3C_linear": [round(c, 4) for c in COPPER],
+        "gunmetal_0x2B2721_linear": [round(c, 4) for c in GUN], "gunmetal_0x23201C_linear": [round(c, 4) for c in GUN_D]},
+        "parts": parts}
+bpy.ops.wm.save_as_mainfile(filepath=OUT)
+json.dump(info, open(OUT.replace(".blend", ".json"), "w"), indent=1)
+print("BUILD_OK", json.dumps({k: v for k, v in info.items() if k != "parts"}))

@@ -1,11 +1,11 @@
 {
  "size_xyz_m": [
-  5.48,
-  6.36,
-  10.92
+  5.45,
+  6.57,
+  10.66
  ],
- "tris": 4346,
- "verts": 4002,
+ "tris": 5257,
+ "verts": 2747,
  "materials": 1,
  "textures": {
   "Thorvald_FrigateV_Albedo": "04_textures/Thorvald_FrigateV_Albedo.png",

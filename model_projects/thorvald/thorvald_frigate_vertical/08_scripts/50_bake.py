@@ -107,20 +107,22 @@ def as_value(nt, b, src, inp):
 
 
 def emission_mask(nt, b, src, inp):
-    """emission strength x luminance of the emission colour, clamped: the glow mask for MGAO alpha."""
+    """Glow mask for MGAO alpha = clamp(strength x 0.6) x clamp(brightness (HSV value) of the emission colour x 2).
+    Fixed 2026-12-02 (v7): the first Math node's second input was never set (default 0.5), so the mask came out as the
+    colour's luminance and low-luminance glows (copper) nearly vanished."""
     es = b.inputs["Emission Strength"]; ec = b.inputs["Emission Color"]
     s_src = next((l.from_socket for l in nt.links if l.to_socket == es), None)
     c_src = next((l.from_socket for l in nt.links if l.to_socket == ec), None)
-    m = nt.nodes.new("ShaderNodeMath"); m.operation = "MULTIPLY"; m.use_clamp = True
+    m = nt.nodes.new("ShaderNodeMath"); m.operation = "MULTIPLY"; m.use_clamp = True; m.inputs[1].default_value = 0.6
     if s_src: nt.links.new(s_src, m.inputs[0])
     else: m.inputs[0].default_value = es.default_value
-    bw = nt.nodes.new("ShaderNodeRGBToBW")
-    if c_src: nt.links.new(c_src, bw.inputs[0])
-    else: bw.inputs[0].default_value = ec.default_value
+    hsv = nt.nodes.new("ShaderNodeSeparateColor"); hsv.mode = "HSV"
+    if c_src: nt.links.new(c_src, hsv.inputs[0])
+    else: hsv.inputs[0].default_value = ec.default_value
     m2 = nt.nodes.new("ShaderNodeMath"); m2.operation = "MULTIPLY"; m2.use_clamp = True; m2.inputs[1].default_value = 2.0
-    nt.links.new(m.outputs[0], m2.inputs[0])
+    nt.links.new(hsv.outputs["Blue"], m2.inputs[0])
     m3 = nt.nodes.new("ShaderNodeMath"); m3.operation = "MULTIPLY"; m3.use_clamp = True
-    nt.links.new(m2.outputs[0], m3.inputs[0]); nt.links.new(bw.outputs[0], m3.inputs[1])
+    nt.links.new(m.outputs[0], m3.inputs[0]); nt.links.new(m2.outputs[0], m3.inputs[1])
     return m3.outputs[0]
 
 

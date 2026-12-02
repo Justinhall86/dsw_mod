@@ -1,4 +1,4 @@
-# Thorvald frigate, vertical concept: kitbash model (v6, 2026-12-02)
+# Thorvald frigate, vertical concept: model v7 (surface pass, 2026-12-02)
 
 A tall, upright frigate built from the owner's vertical concept (`01_input/concept_vertical_clean.png`, the five-view sheet
 with antennas, domes and hatches removed) and parts of the vanilla frigates. **Not rigged, not exported to HMD, nothing
@@ -11,15 +11,47 @@ installed**; no game or mod data was changed. Status: designed / built / not tes
 | Model (one mesh, one material, textures packed) | `03_blender/Thorvald_FrigateV_baked.blend` |
 | FBX (static, unrigged; textures copied to `Thorvald_FrigateV.fbm/`) | `05_fbx_export/Thorvald_FrigateV.fbx` |
 | Textures, 1024 px, vanilla layout | `04_textures/Thorvald_FrigateV_Albedo.png`, `_MetallicGlossAOEmiss.png` (R metal, G gloss, B AO, A emissive), `_Normal.png` |
-| Live-material builds (before baking) | `03_blender/frigate_v1..v5.blend` (+ `.json` with sizes and the parts list) |
-| Sheets (current, v6) | `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
+| Live-material builds (before baking) | `03_blender/frigate_v7.blend` (current, built by `42_build_v7.py`); `frigate_v1..v6.blend` (built by `40_build.py`) (+ `.json` with sizes and the parts list) |
+| v6 baked set (archived) | `_archive/v6_baked/` (blend, textures, FBX) |
+| Sheets (current, v7) | `02_progress_photos/32_sheets_v7/` (same files); v7 baked previews and `copper_variants.jpg` in `22_baked_v7/`; shading check in `16_v7_diag/`. v6 sheets: `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
 | Iterations | `02_progress_photos/10_v1` … `15_v6`, `20_baked` (v5), `21_baked_v6`; v5 sheets in `30_sheets/` (each has `vs_concept.jpg`) |
 | Donor survey | `02_progress_photos/00_donor_survey/` (island maps, UV-over-albedo sheets, `parts_sheet.png` = every usable part, textured) |
 
-Size 5.48 × 6.36 × 10.92 m (W × L × H) at in-game size; 4,346 triangles; 1 material; 3 textures (1024 px).
+Size 5.45 × 6.57 × 10.66 m (W × L × H) at in-game size; 5,257 triangles; 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
+the height difference is v6's chin cone, removed in v7; the hull itself is unchanged in outline.)
 For comparison: Monument 7.4 × 9.7 × 11.0 m, Folder Relay 6.3 × 6.3 × 10.8 m.
 
-## Vanilla parts used, and where
+## v7: surface pass (2026-12-02, `08_scripts/42_build_v7.py`)
+
+Owner's brief: keep the silhouette, size and stance; make the surface read as a few large smooth armour plates with soft bevels;
+framed recessed glass panel with a crisp emblem; clean twin barrels in figure-8 housings, 1.5 to 2 times larger; remove the light
+outline lines and the spindly lower parts; keep the blue lights; House Thorvald colours.
+
+**Why v6 looked crumpled** (`02_progress_photos/16_v7_diag/diag_layers.jpg`, script `70_diag_shading.py`): the baked normal map
+(Kraken plating box-projected + plate-rim triangles: 34 % of texels bent more than 10°), a random value on every triangle plus light rim
+lines in the albedo, and flat shading of a decimated hull. v7: 1.1 % of texels over 10° (the rest is the flat map of a smooth mesh).
+
+| Change | How |
+|---|---|
+| Plates | hull flattened under the panel, decimated to 360 tris (the concept is a low-poly faceted hull, so seams become long straight lines), facets grouped into 93 plates by normal (14°), plate interiors pulled flat; sharp edges and a 2-segment soft bevel (7 cm) only on seams; everything else smooth-shaded; zero-area bevel slivers dissolved |
+| Paint | one value per plate (±7 %), soft top light; no Kraken overlay, no pointiness edges, no rim lines |
+| Panel | flat glass in a raised (12 cm), bevelled gunmetal frame; glass = house copper, glowing at the centre and darkening to the frame; emblem (three-part triangle) as raised geometry, brightest copper |
+| Cannons | per side one figure-8 plate (two circles, filleted waist, copper rim, recessed dark centre), fitted to the hull side; breech drum in each circle; clean barrel: collar, slightly tapered tube, muzzle sleeve, dark bore. R 1.05 m (v6 rings 0.70 m), barrel Ø 0.54 m, 2.6 m long |
+| Removed | Monument rings, caps, chin cone; Overlord barrels, light plates, backplates; Cronos chin rib; Kraken overlay |
+| Lights | round blue lenses in gunmetal rims, on the lower front |
+| Colours | copper 0xB26E3C (data.cdb faction `Thorvald` `color`) for glass, glow, emblem, figure-8 rims and the colour mass (crest top + the flank plate under each figure-8); gunmetal #2B2721 / #23201C (art_direction.md) for the hull; parts a step lighter. Blue lights unchanged |
+| Bake fix | `50_bake.py` emission mask: a Math input was never set (0.5), so glow strength came out as the glow colour's luminance; copper glow nearly vanished. Now strength × colour brightness |
+
+Silhouette check: `72_silhouette_diff.py` (v6 vs v7, aligned on the hull bottom): overlap 0.874 front (bigger figure-8s; rib, cone and
+light blades gone), 0.961 side, 0.955 top. Plate map: `71_plate_map.py`. Copper placement: SPEC keys `copper_under_cannons`, `copper_crest`
+(specs in `08_scripts/specs/`); variants A/B/C in `22_baked_v7/copper_variants.jpg`.
+
+**Departure from the kitbash brief:** after this pass no vanilla part is left on the model. The clean figure-8s, barrels, panel frame and
+lenses are modelled, because the vanilla parts could not give those shapes cleanly. The v6 kitbash (parts table below) is in `40_build.py` and `_archive/v6_baked/`.
+
+## v6 (kept for reference)
+
+### Vanilla parts used in v6, and where
 
 | Area of the concept | Part | Donor (island #, see `parts_sheet.png`) | Treatment |
 |---|---|---|---|
@@ -52,32 +84,33 @@ sheared back 0.7 m and up 0.2 m. Side backplates (Overlord #11) behind the housi
 4. `48_preview.py`: front / side / 3/4 previews and the sheet next to the concept. `50_bake.py`: join, new UVs, bake albedo, metal, gloss,
    AO, emissive mask and normal to 1024 px, one material, export FBX.
 5. Sheets: `gallery/vehicles/frigate_lead/scripts/10_render.py <out> --set TV --tq TV --blend TV=<baked.blend>` then `61_sheets.py`.
+6. v7 instead of step 3: `42_build_v7.py -- <out.blend> [spec.json]` (then 50_bake, 48_preview, sheets as above). Checks: `70_diag_shading.py` (shading layers),
+   `71_plate_map.py` (plates), `72_silhouette_diff.py` (outline against another build).
 
-## Judgement (mine; taste calls are listed separately)
+## Judgement (v7; mine; taste calls are listed separately)
 
-- **Reads like the concept?** Mostly, since v6. The outline (tall body, crest with overhang, taper, chin), the hexagonal teal panel with
-  the emblem, the twin cannons in round housings on a raised side plate, the chin rib and plated armour with lighter rims are there.
-  Still different: the plates are irregular (they follow the decimated facets, not the concept's clean, deliberate panel layout), and
-  the concept's top crest is more sculpted.
-- **Sits next to the vanilla frigates?** In height and in the game-camera thumbnails, yes: it is as tall as the Monument and the Folder Relay
-  and the teal panel reads at every zoom. Top-down it is a plain chamfered octagon (the concept's width does not change much in plan), weaker
-  than the vanilla top silhouettes.
-- **Avoids looking like one vanilla ship?** Yes. No vanilla outline is used; the Monument contributes only small round parts.
+- **Surface:** reads as large smooth plates with soft bevels at every zoom; no crumple, no rim lines. The plates are the concept's kind of
+  low-poly facets, but their layout comes from the decimation, not from a planned panel design.
+- **Panel:** framed, recessed, glowing copper glass with a crisp emblem; the emblem stays readable at default zoom.
+- **Cannons:** the figure-8s and barrels read at default zoom (they did not in v6).
+- **House colour:** the copper crest makes it read as Thorvald from the game camera, the way the vanilla frigates read by their colours.
+- **Weak spots:** the crest copper catches a bright specular highlight under a strong sun (preview lighting); the hull below the
+  crest is plain dark gunmetal, with no secondary detail; a small dimple on the rear crest (a bevel corner); top-down it is still a plain octagon.
 
 ## For the owner to decide (taste)
 
-- **Plate rims:** light grey outlines (worn edges). They read well close up; whether they should be subtler (or copper) is yours.
-
-- **Emblem design:** I used the concept's three-part triangle. The 16-triangle version from the emblem task is still undecided.
-- **Hull value:** I followed "dark neutral hull"; the concept's hull is a lighter blue-grey. Darker reads as heavier but hides the facets.
-- **Cannons:** Overlord barrels instead of the Cronos cannons you suggested (round, like the concept). Easy to swap.
-- **Top-down shape:** a plain octagon from above. If the frigate should read distinctively from the top camera, the crest needs to widen in plan.
+- **Copper placement:** A crest + flanks (built), B flanks only, C crest only: `02_progress_photos/22_baked_v7/copper_variants.jpg`.
+  My pick is A: from the game camera the crest is the biggest visible surface, so it carries the house colour, and the flank plates tie the
+  cannons in. One SPEC key each to switch.
+- **Glow colour:** the house copper. The art direction's "ember orange" has no value yet; giving one is a one-line change.
+- **Kitbash vs modelled:** v7 has no vanilla parts left. If you want vanilla texture detail back, the next step would be vanilla
+  greebles (vents, hatches) on the plain lower hull, not the old housings.
+- **Emblem design:** still the concept's three-part triangle; the 16-triangle version from the emblem task is undecided.
 
 ## Next steps (in order of value)
 
-1. Deliberate plate layout: cut the hull with a few planned planes (front panel frame, side plate outline, crest band) instead of
-   relying on the decimated facets, so the plates line up like the concept's.
-2. A frame around the teal panel (Cronos side strips #20/#21) and a glass gradient on the panel instead of flat cyan.
-3. A sculpted crest top (two swept ridges) and the small holes on the lower body.
-4. Rig: Kraken rig 15 (see `gallery/vehicles/frigate_lead/RIG_CHECK.md`): skin to B_Body against the Kraken bind, nose to the rig's
-   forward, hover height like the Kraken's, prefab muzzles at the four barrel tips.
+1. Planned plate seams (a few cut planes: crest band, side plate outline, chin) instead of decimation seams, plus two or three vanilla
+   greebles on the lower hull.
+2. A sculpted crest top (two swept ridges) and the small holes on the lower body from the concept.
+3. Rig: Kraken rig 15 (see `gallery/vehicles/frigate_lead/RIG_CHECK.md`): skin to B_Body against the Kraken bind, nose to the rig's
+   forward, hover height like the Kraken's, prefab muzzles at the four barrel tips (`Cannon8_*` muzzle centres).

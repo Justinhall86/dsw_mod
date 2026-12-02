@@ -1,0 +1,17 @@
+{
+ "size_xyz_m": [
+  5.48,
+  6.36,
+  10.92
+ ],
+ "tris": 4346,
+ "verts": 4002,
+ "materials": 1,
+ "textures": {
+  "Thorvald_FrigateV_Albedo": "04_textures/Thorvald_FrigateV_Albedo.png",
+  "Thorvald_FrigateV_MetallicGlossAOEmiss": "04_textures/Thorvald_FrigateV_MetallicGlossAOEmiss.png",
+  "Thorvald_FrigateV_Normal": "04_textures/Thorvald_FrigateV_Normal.png"
+ },
+ "texture_size": 1024,
+ "fbx": "05_fbx_export/Thorvald_FrigateV.fbx"
+}
