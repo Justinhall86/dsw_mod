@@ -12,8 +12,8 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 
 ## 2026-12-02: skill `openrouter-image-edit` (no game or mod files touched)
 
-- New `.claude/skills/openrouter-image-edit/`: SKILL.md (key/network setup, edit-prompt template, run, check, targeted follow-up, deliver, compare), `scripts/check_edit.py` (before/after stack, red diff overlay, before/after crops of changed regions, report.json; always against the original), `references/lessons.md` (API facts, Muse behaviour and limits, the drone-sheet edit case, prices). Listed in CLAUDE.md's Skills section.
-- Also this day: drone concept sheet edited for the owner (antennas, domes, hatches removed; 2 Muse passes, $0.02). Output in git-ignored `tools/imagegen/output/2026-12-02/`.
+- New `.claude/skills/openrouter-image-edit/`: SKILL.md (key/network setup, edit-prompt template, run, check, targeted follow-up, deliver, compare), `scripts/check_edit.py` (before/after stack, red diff overlay, before/after crops of changed regions, report.json; always against the original), `references/lessons.md` (API facts, Muse behaviour and limits, the frigate-candidate sheet edit case, prices). Listed in CLAUDE.md's Skills section.
+- Also this day: the Thorvald frigate candidate concept sheet (5 views) edited for the owner (antennas, domes, hatches removed; 2 Muse passes, $0.02). Output in git-ignored `tools/imagegen/output/2026-12-02/`.
 
 ## 2026-12-02: tools/imagegen, OpenRouter image generation CLI (no game or mod files touched)
 

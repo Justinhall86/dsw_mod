@@ -26,7 +26,7 @@ Add a dated line under the right heading whenever a run teaches something. Keep 
 - Edits are good but not pixel-exact: framing can shift slightly, and the whole image is redrawn, so small surfaces, edges and
   emblems change a little on every pass.
 
-## Edit behaviour (2026-12-02, Thorvald drone sheet, 5 views)
+## Edit behaviour (2026-12-02, Thorvald frigate candidate concept sheet, 5 views)
 
 - A single "remove A, B and C" pass removed every antenna and dome but **missed one of the two square side hatches** (on the
   leftmost view). A second pass on the output, naming only that hatch and "on the leftmost view only", removed it and left the
