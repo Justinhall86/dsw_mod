@@ -67,8 +67,16 @@ SPEC = {
     "face": "flat",                    # flat: a flat plate in house colour, emblem painted on, no glow (v7.2); glass: v7.0/v7.1 glowing glass
     "emblem_colour": "gunmetal",       # flat face: gunmetal | oxblood | bronze
     "accent_lines": True,              # flat face: a few grey lines (an inset outline and two bars)
-    "crest_style": "copper",           # copper: crest top copper (A); dark: crest top oxblood, crest side band bright copper (B)
-    "trim": "bronze",                  # bronze | bright_copper: figure-8 rims (and the frame top when frame_copper)
+    "crest_style": "dark",             # copper: crest top copper (v7.2 A); dark: crest top oxblood, crest side band bright copper (B, chosen 2026-12-03)
+    "trim": "bright_copper",           # bronze | bright_copper: figure-8 rims (and the frame top when frame_copper)
+    # v7.3 (owner 2026-12-03): no face panel; stacked horizontal armour bands down the body, each flaring out to a lip over the next
+    "front": "bands",                  # bands | panel (v7.0-v7.2 framed panel)
+    "band_z": [7.35, 6.05, 4.75, 3.45], "band_flare": 0.32, "band_lip": 0.12,   # seam heights (top down), outward step at each seam, lip height
+    "crest_trim": 0.86,                # x scale of the crest (blended in above crest_from_z) so it is not much wider than the banded body
+    "emblem_place": "none",            # top (deck panel on the crest) | badge (raised copper block, crest front corner) | flank (small, by the guns) | none
+    "deck_h": 2.1, "badge": 0.95, "flank_sigil_h": 0.85,
+    "oxblood_rough": 0.78, "oxblood_metal": 0.12,                 # oxblood stays a matte paint: no pink highlights
+    "light_colour": "ember",           # ember (#E87024, v7.3) | blue
     "gear_teeth": 10, "gear_r": 0.7,
     "emblem_h": 1.15, "emblem_raise": 0.015, "emblem_drop": 0.0,
     # cannons
@@ -134,6 +142,10 @@ z0, top = SPEC["crest_from_z"], max(v.co.z for v in hull.data.vertices)
 for v in hull.data.vertices:                              # crest overhang (as v6)
     t = max(0.0, (v.co.z - z0) / max(top - z0, 1e-3)); w = min(1.0, max(0.0, (v.co.y + 0.6) / 2.2))
     v.co.y += SPEC["crest_back"] * (t ** 1.5) * w; v.co.z += SPEC["crest_up"] * (t ** 1.5) * w
+if SPEC.get("crest_trim", 1.0) != 1.0:                    # v7.3: trim the crest's width a little (blended in over 1 m above crest_from_z)
+    for v in hull.data.vertices:
+        k = min(1.0, max(0.0, (v.co.z - (z0 - 0.2)) / 1.0)); k = k * k * (3 - 2 * k)
+        v.co.x *= 1.0 + (SPEC["crest_trim"] - 1.0) * k
 bvh0 = BVHTree.FromObject(hull, bpy.context.evaluated_depsgraph_get())
 
 # ------------------------------------------------------------------ panel shape and plane (before the planar dissolve)
@@ -211,7 +223,7 @@ def inside(P, q):
 glass2 = offset_poly(P2, -SPEC["panel_frame_w"] / 2); outer2 = offset_poly(P2, SPEC["panel_frame_w"] / 2)
 flat2 = offset_poly(P2, SPEC["panel_frame_w"] / 2 + 0.06)
 moved = 0
-for v in hull.data.vertices:                                 # flatten the hull under the panel, just behind the glass
+for v in (hull.data.vertices if SPEC["front"] == "panel" else []):   # flatten the hull under the panel, just behind the glass
     q = v.co - PC; d = q.dot(PN)
     if d > -0.9 and inside(flat2, np.array([q.dot(EU), q.dot(EV)])) and d > -SPEC["panel_recess"]:
         v.co -= PN * (d + SPEC["panel_recess"]); moved += 1
@@ -223,10 +235,59 @@ bpy.ops.object.modifier_apply(modifier=dec.name)
 pl = hull.modifiers.new("planar", "DECIMATE"); pl.decimate_type = "DISSOLVE"; pl.angle_limit = math.radians(SPEC["planar_deg"])
 bpy.ops.object.modifier_apply(modifier=pl.name)
 
+# ------------------------------------------------------------------ v7.3 armour bands: cut at each seam (and a lip just under it), flare each band
+# outwards towards its bottom edge so it laps over the band below; the lip faces are flagged so the plates keep them as seams
+if SPEC["front"] == "bands":
+    bmb = bmesh.new(); bmb.from_mesh(hull.data)
+    seams = SPEC["band_z"]; lip = SPEC["band_lip"]; f_ = SPEC["band_flare"]
+    for zs in seams:
+        for zc_ in (zs, zs - lip):
+            g = list(bmb.verts) + list(bmb.edges) + list(bmb.faces)
+            bmesh.ops.bisect_plane(bmb, geom=g, plane_co=(0, 0, zc_), plane_no=(0, 0, 1), dist=1e-4)
+    bmb.normal_update()
+    zbot = min(v.co.z for v in bmb.verts)
+    tops = [zs - lip for zs in seams]                         # each band's top edge, tucked under the lip above it
+    def band_offset(z):
+        """outward offset at height z. Crest (above the first seam): 0. Band k runs from -f/2 at its top (tops[k]) to +f/2 at its bottom
+        edge (seams[k+1]), so it laps over the next band. The chin (below the last lip) runs from -f/2 back to 0 at the tip."""
+        if z >= seams[0] - 1e-3:
+            return 0.0
+        for k in range(len(seams) - 1):
+            zt, zb = tops[k], seams[k + 1]
+            if zb - 1e-3 <= z <= zt + 1e-3:
+                return -f_ / 2 + f_ * (zt - z) / max(zt - zb, 1e-3)
+        if z <= tops[-1] + 1e-3:
+            return -f_ / 2 * (z - zbot) / max(tops[-1] - zbot, 1e-3)
+        return 0.0
+    # each horizontal slice is scaled about its own centre (offset / mean radius), so facets stay flat (moving along vertex normals twisted them)
+    P0 = [(v.co.x, v.co.y, v.co.z) for v in bmb.verts]
+    def slice_stats(z):
+        sel = [(x, y) for x, y, zz in P0 if abs(zz - z) < 0.3] or [(x, y) for x, y, zz in P0]
+        cx = sum(x for x, _ in sel) / len(sel); cy = sum(y for _, y in sel) / len(sel)
+        return cx, cy, max(0.3, sum(math.hypot(x - cx, y - cy) for x, y in sel) / len(sel))
+    cache = {}
+    for v in bmb.verts:
+        o_ = band_offset(v.co.z)
+        if abs(o_) < 1e-6:
+            continue
+        key = round(v.co.z, 2)
+        if key not in cache:
+            cache[key] = slice_stats(v.co.z)
+        cx, cy, rm = cache[key]; sc_ = 1.0 + o_ / rm
+        v.co.x = cx + (v.co.x - cx) * sc_; v.co.y = cy + (v.co.y - cy) * sc_
+    liplay = bmb.faces.layers.int.new("lip")
+    for fc in bmb.faces:
+        zs_ = [l.vert.co.z for l in fc.loops]
+        fc[liplay] = int(any(min(zs_) > zs - lip - 2e-3 and max(zs_) < zs + 2e-3 for zs in seams))
+    print("bands:", len(seams), "seams, lip faces:", sum(fc[liplay] for fc in bmb.faces), flush=True)
+    bmb.to_mesh(hull.data); bmb.free()
+
 # ------------------------------------------------------------------ plates: region growing by normal
 bm = bmesh.new(); bm.from_mesh(hull.data)
 bmesh.ops.triangulate(bm, faces=list(bm.faces))
 bm.faces.ensure_lookup_table(); bm.edges.ensure_lookup_table(); bm.verts.ensure_lookup_table()
+_lipl = bm.faces.layers.int.get("lip")
+is_lip = [bool(_lipl and f[_lipl]) for f in bm.faces]      # v7.3 band lips: their own plates, never merged (they are the band seams)
 region = [-1] * len(bm.faces); rnorm, rarea = [], []
 for f in sorted(bm.faces, key=lambda f: -f.calc_area()):
     if region[f.index] >= 0:
@@ -236,7 +297,7 @@ for f in sorted(bm.faces, key=lambda f: -f.calc_area()):
         g = stack.pop()
         for e in g.edges:
             for h in e.link_faces:
-                if region[h.index] < 0 and h.normal.angle(acc.normalized(), 3.14) < math.radians(SPEC["plate_deg"]):
+                if region[h.index] < 0 and is_lip[h.index] == is_lip[f.index] and h.normal.angle(acc.normalized(), 3.14) < math.radians(SPEC["plate_deg"]):
                     region[h.index] = rid; acc = acc + h.normal * h.calc_area(); area += h.calc_area(); stack.append(h)
     rnorm.append(acc.normalized()); rarea.append(area)
 # merge small regions into the most similar neighbour
@@ -245,7 +306,8 @@ for _ in range(20):
     for f in bm.faces:
         rarea[region[f.index]] += f.calc_area(); acc[region[f.index]] += f.normal * f.calc_area()
     rnorm = [a.normalized() if a.length else Vector((0, 0, 1)) for a in acc]
-    small = [r for r in range(len(rnorm)) if 0 < rarea[r] < SPEC["plate_min_area"]]
+    lipreg = {region[f.index] for f in bm.faces if is_lip[f.index]}
+    small = [r for r in range(len(rnorm)) if 0 < rarea[r] < SPEC["plate_min_area"] and r not in lipreg]
     if not small:
         break
     remap = {}
@@ -257,7 +319,7 @@ for _ in range(20):
             for e in f.edges:
                 for h in e.link_faces:
                     rr = region[h.index]
-                    if rr != r and rr not in remap:
+                    if rr != r and rr not in remap and rr not in lipreg:
                         nb[rr] = nb.get(rr, 0) + e.calc_length()
         if nb:
             remap[r] = min(nb, key=lambda rr: rnorm[r].angle(rnorm[rr], 3.14) - 0.02 * nb[rr])
@@ -354,9 +416,14 @@ mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "M
 nt.links.new(mix.outputs["Result"], mul.inputs["A"]); nt.links.new(sep.outputs["Red"], mul.inputs["B"])
 nt.links.new(mul.outputs["Result"], b.inputs["Base Color"])
 mt = nt.nodes.new("ShaderNodeMapRange"); mt.inputs["To Min"].default_value = 0.55; mt.inputs["To Max"].default_value = 0.7
-nt.links.new(sep.outputs["Green"], mt.inputs["Value"]); nt.links.new(mt.outputs[0], b.inputs["Metallic"])
+nt.links.new(sep.outputs["Green"], mt.inputs["Value"])
 rg = nt.nodes.new("ShaderNodeMapRange"); rg.inputs["To Min"].default_value = 0.42; rg.inputs["To Max"].default_value = 0.5
-nt.links.new(sep.outputs["Green"], rg.inputs["Value"]); nt.links.new(rg.outputs[0], b.inputs["Roughness"])
+nt.links.new(sep.outputs["Green"], rg.inputs["Value"])
+def ox_mix(src_sock, ox_val, target):                       # oxblood plates (B channel): matte paint, so the crest never goes pink
+    m_ = nt.nodes.new("ShaderNodeMix"); m_.data_type = "FLOAT"
+    nt.links.new(sep.outputs["Blue"], m_.inputs["Factor"]); nt.links.new(src_sock, m_.inputs["A"]); m_.inputs["B"].default_value = ox_val
+    nt.links.new(m_.outputs["Result"], b.inputs[target])
+ox_mix(rg.outputs[0], SPEC["oxblood_rough"], "Roughness"); ox_mix(mt.outputs[0], SPEC["oxblood_metal"], "Metallic")
 me.materials.append(hm)
 
 M_GUN = material("Gunmetal", [c * 5.0 for c in GUN], metal=0.7, rough=0.38)          # parts: a step lighter than the hull
@@ -368,176 +435,178 @@ if SPEC["trim"] == "bright_copper":
 M_FACE = material("FacePlate", COPPER, metal=0.3, rough=0.55)                       # flat face: house colour, painted, no glow
 M_EMBF = material("EmblemPaint", {"gunmetal": GUN_D, "oxblood": OXBLOOD, "bronze": BRONZE}[SPEC["emblem_colour"]], metal=0.4, rough=0.5)
 M_GREY = material("AccentGrey", GREY, metal=0.5, rough=0.45)
-M_OX = material("Oxblood", OXBLOOD, metal=0.35, rough=0.5)
+M_OX = material("Oxblood", OXBLOOD, metal=SPEC["oxblood_metal"], rough=SPEC["oxblood_rough"])
 M_BORE = material("Bore", [0.004, 0.004, 0.004], metal=0.0, rough=0.8)
 M_GLASS = bpy.data.materials.new("PanelGlass")
 _ec = [min(1, c * 1.35) for c in BRONZE] if V71 else [min(1, c * 1.7) for c in COPPER]
 M_EMB = material("Emblem", _ec, metal=0.0, rough=0.3, emit=_ec, strength=3.0)
-M_BLUE = material("BlueLight", [0.10, 0.45, 1.0], metal=0.0, rough=0.2, emit=[0.10, 0.45, 1.0], strength=3.0)
+_lc = EMBER if SPEC["light_colour"] == "ember" else [0.10, 0.45, 1.0]
+M_BLUE = material("EmberLight" if SPEC["light_colour"] == "ember" else "BlueLight", _lc, metal=0.0, rough=0.2, emit=_lc, strength=3.0)
 parts = []
 
-# ------------------------------------------------------------------ panel: frame, glass, emblem
-def P3(u, v, h):
-    return PC + EU * float(u) + EV * float(v) + PN * float(h)
+if SPEC["front"] == "panel":                                  # v7.0-v7.2 framed panel on the face (v7.3: bands, no panel)
+    # ------------------------------------------------------------------ panel: frame, glass, emblem
+    def P3(u, v, h):
+        return PC + EU * float(u) + EV * float(v) + PN * float(h)
 
 
-# the glass sits in front of any hull left under it (rays back along -PN over the glass area)
-prot = -1.0
-for a_ in np.linspace(0.05, 0.95, 9):
-    for b_ in np.linspace(0.05, 0.95, 9):
-        q = glass2.min(0) + (glass2.max(0) - glass2.min(0)) * np.array([a_, b_])
-        if not inside(glass2, q):
-            continue
-        h = bvh.ray_cast(PC + EU * float(q[0]) + EV * float(q[1]) + PN * 2.0, -PN)
-        if h[0]:
-            prot = max(prot, (h[0] - PC).dot(PN))
-shift = max(0.0, prot + 0.015); PC = PC + PN * shift
-print("panel: glass moved out by", round(shift, 3), flush=True)
-bmp = bmesh.new(); n = len(P2); fh = SPEC["panel_frame_h"]
-ring_in_lo = [bmp.verts.new(P3(*glass2[i], 0.0)) for i in range(n)]
-ring_in_hi = [bmp.verts.new(P3(*glass2[i], fh)) for i in range(n)]
-ring_out_hi = [bmp.verts.new(P3(*outer2[i], fh)) for i in range(n)]
-ring_out_lo = [bmp.verts.new(P3(*outer2[i], -0.45 - shift)) for i in range(n)]
-top_edges = []
-for i in range(n):
-    j = (i + 1) % n
-    bmp.faces.new((ring_in_lo[i], ring_in_lo[j], ring_in_hi[j], ring_in_hi[i]))            # inner wall
-    bmp.faces.new((ring_in_hi[i], ring_in_hi[j], ring_out_hi[j], ring_out_hi[i]))          # frame top
-    bmp.faces.new((ring_out_hi[i], ring_out_hi[j], ring_out_lo[j], ring_out_lo[i]))        # outer wall
-bmp.normal_update()
-for f in bmp.faces:                                         # outward normals: frame top faces +PN
-    c = f.calc_center_median()
-    if (c - PC).dot(PN) > fh - 1e-3 and f.normal.dot(PN) < 0:
-        f.normal_flip()
-bmesh.ops.recalc_face_normals(bmp, faces=list(bmp.faces))
-be = [e for e in bmp.edges if all(((v.co - PC).dot(PN) > fh - 1e-3) for v in e.verts) or
-      (all(abs((v.co - PC).dot(PN)) < 1e-3 for v in e.verts))]
-be = [e for e in bmp.edges if all(((v.co - PC).dot(PN) > fh - 1e-3) for v in e.verts) and len(e.link_faces) == 2 and e.calc_face_angle(0) > 0.5]
-bmesh.ops.bevel(bmp, geom=be, offset=0.035, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
-frame = new_obj("PanelFrame", bmp, [M_GUN]); smooth_by_angle(frame.data, 50)
-# copper trim on the frame top (faces facing PN)
-frame.data.materials.append(M_CU)
-for p in frame.data.polygons:
-    if SPEC["frame_copper"] and p.normal.dot(PN) > 0.6:
-        p.material_index = 1
-parts.append(("PanelFrame", "modelled", "-", "raised bevelled frame around the glass, gunmetal (copper top: frame_copper)"))
-# glass: radial UV for a deeper centre-to-edge glow
-bmg = bmesh.new(); gv = [bmg.verts.new(P3(*glass2[i], -0.01)) for i in range(n)]
-gc = bmg.verts.new(P3(*glass2.mean(0), -0.01))
-for i in range(n):
-    bmg.faces.new((gc, gv[i], gv[(i + 1) % n]))
-bmg.normal_update()
-for f in bmg.faces:
-    if f.normal.dot(PN) < 0:
-        f.normal_flip()
-gcol = bmg.verts.layers.float_color.new("glassgrad")       # 0 at the centre, 1 at the frame (an attribute survives the bake's join)
-bmg.verts.ensure_lookup_table()
-for i in range(len(bmg.verts)):                           # by index: gc was created last (index n)
-    bmg.verts[i][gcol] = (0.0, 0.0, 0.0, 1.0) if i == n else (1.0, 1.0, 1.0, 1.0)
-glass = new_obj("PanelGlass", bmg, [M_GLASS]); smooth_by_angle(glass.data, 179)
-gnt = M_GLASS.node_tree; gb = gnt.nodes["Principled BSDF"]
-guv = gnt.nodes.new("ShaderNodeAttribute"); guv.attribute_name = "glassgrad"; gs = gnt.nodes.new("ShaderNodeSeparateXYZ"); gnt.links.new(guv.outputs["Vector"], gs.inputs[0])
-gr = gnt.nodes.new("ShaderNodeMix"); gr.data_type = "RGBA"
-if V71:
-    gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in EMBER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in OXBLOOD])
-else:
-    gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in COPPER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in COPPER])
-gnt.links.new(gs.outputs["X"], gr.inputs["Factor"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Base Color"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Emission Color"])
-ges = gnt.nodes.new("ShaderNodeMapRange"); ges.inputs["To Min"].default_value = SPEC["glass_glow"][0]; ges.inputs["To Max"].default_value = SPEC["glass_glow"][1]
-gnt.links.new(gs.outputs["X"], ges.inputs["Value"]); gnt.links.new(ges.outputs[0], gb.inputs["Emission Strength"])
-gb.inputs["Roughness"].default_value = 0.12; gb.inputs["Coat Weight"].default_value = 1.0 if "Coat Weight" in gb.inputs else 0; gb.inputs["Metallic"].default_value = 0.0
-parts.append(("PanelGlass", "modelled", "-", "flat glass, house copper, glow strongest at the centre"))
-if SPEC["face"] == "flat":                                    # v7.2: a flat plate in house colour, like the vanilla frigates' colour fields
-    glass.name = "PanelPlate"; glass.data.materials[0] = M_FACE
-    parts[-1] = ("PanelPlate", "modelled", "-", "flat plate in the house copper inside the frame, emblem painted on, no glow")
-# emblem, raised a little off the glass. gear_star = the canon house emblem (art_direction.md: a gear ring with a star inside);
-# triangles = v7.0's three-part triangle (dropped: too close to a well-known existing emblem)
-bme = bmesh.new(); ec = np.array([(glass2[:, 0].min() + glass2[:, 0].max()) / 2, glass2.mean(0)[1] - SPEC["emblem_drop"]])
-
-
-def prism(poly_top, poly_bot):
-    """closed prism from two matching loops (top raised, bottom on the glass)"""
-    t = [bme.verts.new(P3(p[0], p[1], SPEC["emblem_raise"])) for p in poly_top]
-    b_ = [bme.verts.new(P3(p[0], p[1], -0.005)) for p in poly_bot]
-    k = len(t)
-    for i in range(k):
-        bme.faces.new((b_[i], b_[(i + 1) % k], t[(i + 1) % k], t[i]))
-    return t, b_
-
-
-if SPEC["emblem"] == "hammer":
-    import importlib.util
-    _sp = importlib.util.spec_from_file_location("sigil", os.path.join(HERE, "46_sigil.py")); SG = importlib.util.module_from_spec(_sp)
-    _sp.loader.exec_module(SG)
-    from mathutils.geometry import tessellate_polygon
-    sp = SG.sigil(SPEC["sigil_style"]).simplify(SPEC.get("sigil_simplify", 0.006)); hs = SPEC["sigil_h"]   # fewer points: tri budget
-    for g in (list(sp.geoms) if hasattr(sp, "geoms") else [sp]):
-        loops = [np.array(g.exterior.coords[:-1]) * hs + ec] + [np.array(h_.coords[:-1]) * hs + ec for h_ in g.interiors]
-        tops = []
-        for lp in loops:
-            t_, _ = prism(lp, lp); tops += t_
-        tris = tessellate_polygon([[Vector((p_[0], p_[1], 0.0)) for p_ in lp] for lp in loops])
-        for tri in tris:
-            try:
-                bme.faces.new([tops[k] for k in tri])
-            except ValueError:
-                pass
-    emb_desc = f"hammer sigil (thorvald_sigil.webp, 46_sigil.py style '{SPEC['sigil_style']}'), " + \
-               ("painted " + SPEC["emblem_colour"] + " on the house-colour plate, no glow" if SPEC["face"] == "flat" else "emissive")
-elif SPEC["emblem"] == "gear_star":
-    Rg, N_t = SPEC["gear_r"], SPEC["gear_teeth"]; Rr, Rt, Ri = Rg * 0.80, Rg, Rg * 0.60   # root, tooth tip, ring inside
-    M_ = N_t * 8; outer, inner = [], []
-    for j in range(M_):
-        th = 2 * math.pi * j / M_ + math.pi / 2; ph = (j % 8) / 8.0
-        r_ = Rt if 0.125 <= ph <= 0.5 else Rr                      # a tooth over ~half of each period, square-ish flanks
-        outer.append(ec + r_ * np.array([math.cos(th), math.sin(th)])); inner.append(ec + Ri * np.array([math.cos(th), math.sin(th)]))
-    to, bo = prism(outer, outer); ti, bi = prism(inner, inner)
-    for i in range(M_):                                             # ring top between the two loops; inner wall faces inwards
-        bme.faces.new((to[i], to[(i + 1) % M_], ti[(i + 1) % M_], ti[i]))
-    star = []
-    for j in range(10):                                             # five-point star, point up, inside the ring
-        th = math.pi / 2 + j * math.pi / 5; r_ = Ri * 0.9 if j % 2 == 0 else Ri * 0.38
-        star.append(ec + r_ * np.array([math.cos(th), math.sin(th)]))
-    ts, bs = prism(star, star)
-    cc = bme.verts.new(P3(ec[0], ec[1], SPEC["emblem_raise"]))
-    for i in range(10):
-        bme.faces.new((cc, ts[i], ts[(i + 1) % 10]))
-    emb_desc = "canon gear-and-star (art_direction.md), copper-bronze, emissive, real geometry"
-else:
-    H_e = SPEC["emblem_h"]; W_e = H_e * 1.155; ec = ec + np.array([0.0, 0.04])
-    A = ec + np.array([0, H_e * 2 / 3]); B = ec + np.array([-W_e / 2, -H_e / 3]); C = ec + np.array([W_e / 2, -H_e / 3])
-    mid = lambda p, q: (p + q) / 2
-    for tri in ((A, mid(A, B), mid(A, C)), (mid(A, B), B, mid(B, C)), (mid(A, C), mid(B, C), C)):
-        tc = sum(tri) / 3; tri = [tc + (p - tc) * 0.86 for p in tri]
-        t_, _ = prism(tri, tri); bme.faces.new(t_)
-    emb_desc = "three-part triangle (v7.0), emissive bright copper, real geometry"
-bme.normal_update()
-for f in bme.faces:                                                 # outward: away from the emblem's own centre / off the glass
-    c = f.calc_center_median(); out = (c - P3(ec[0], ec[1], 0.0)); out = out - PN * out.dot(PN)
-    want = PN if abs(f.normal.dot(PN)) > 0.7 else out
-    if f.normal.dot(want) < 0:
-        f.normal_flip()
-emb = new_obj("Emblem", bme, [M_EMBF if SPEC["face"] == "flat" else M_EMB]); smooth_by_angle(emb.data, 30)
-if SPEC["face"] == "flat" and SPEC["accent_lines"]:          # a few grey accent lines: an inset outline and two bars beside the haft
-    bml_ = bmesh.new(); hz = 0.006
-    def strip(loop_a, loop_b, closed=True):
-        A_ = [bml_.verts.new(P3(p_[0], p_[1], hz)) for p_ in loop_a]; B_ = [bml_.verts.new(P3(p_[0], p_[1], hz)) for p_ in loop_b]
-        k_ = len(A_)
-        for i in range(k_ if closed else k_ - 1):
-            bml_.faces.new((A_[i], A_[(i + 1) % k_], B_[(i + 1) % k_], B_[i]))
-    strip(offset_poly(glass2, -0.11), offset_poly(glass2, -0.16))
-    yb = ec[1] - SPEC["sigil_h"] * 0.33
-    for sx in (1, -1):
-        x0, x1 = ec[0] + sx * 0.3, ec[0] + sx * 0.78
-        strip([(x0, yb), (x1, yb)], [(x0, yb - 0.06), (x1, yb - 0.06)], closed=False)
-        strip([(x0, yb - 0.13), (x1 - sx * 0.12, yb - 0.13)], [(x0, yb - 0.19), (x1 - sx * 0.12, yb - 0.19)], closed=False)
-    bml_.normal_update()
-    for f in bml_.faces:
+    # the glass sits in front of any hull left under it (rays back along -PN over the glass area)
+    prot = -1.0
+    for a_ in np.linspace(0.05, 0.95, 9):
+        for b_ in np.linspace(0.05, 0.95, 9):
+            q = glass2.min(0) + (glass2.max(0) - glass2.min(0)) * np.array([a_, b_])
+            if not inside(glass2, q):
+                continue
+            h = bvh.ray_cast(PC + EU * float(q[0]) + EV * float(q[1]) + PN * 2.0, -PN)
+            if h[0]:
+                prot = max(prot, (h[0] - PC).dot(PN))
+    shift = max(0.0, prot + 0.015); PC = PC + PN * shift
+    print("panel: glass moved out by", round(shift, 3), flush=True)
+    bmp = bmesh.new(); n = len(P2); fh = SPEC["panel_frame_h"]
+    ring_in_lo = [bmp.verts.new(P3(*glass2[i], 0.0)) for i in range(n)]
+    ring_in_hi = [bmp.verts.new(P3(*glass2[i], fh)) for i in range(n)]
+    ring_out_hi = [bmp.verts.new(P3(*outer2[i], fh)) for i in range(n)]
+    ring_out_lo = [bmp.verts.new(P3(*outer2[i], -0.45 - shift)) for i in range(n)]
+    top_edges = []
+    for i in range(n):
+        j = (i + 1) % n
+        bmp.faces.new((ring_in_lo[i], ring_in_lo[j], ring_in_hi[j], ring_in_hi[i]))            # inner wall
+        bmp.faces.new((ring_in_hi[i], ring_in_hi[j], ring_out_hi[j], ring_out_hi[i]))          # frame top
+        bmp.faces.new((ring_out_hi[i], ring_out_hi[j], ring_out_lo[j], ring_out_lo[i]))        # outer wall
+    bmp.normal_update()
+    for f in bmp.faces:                                         # outward normals: frame top faces +PN
+        c = f.calc_center_median()
+        if (c - PC).dot(PN) > fh - 1e-3 and f.normal.dot(PN) < 0:
+            f.normal_flip()
+    bmesh.ops.recalc_face_normals(bmp, faces=list(bmp.faces))
+    be = [e for e in bmp.edges if all(((v.co - PC).dot(PN) > fh - 1e-3) for v in e.verts) or
+          (all(abs((v.co - PC).dot(PN)) < 1e-3 for v in e.verts))]
+    be = [e for e in bmp.edges if all(((v.co - PC).dot(PN) > fh - 1e-3) for v in e.verts) and len(e.link_faces) == 2 and e.calc_face_angle(0) > 0.5]
+    bmesh.ops.bevel(bmp, geom=be, offset=0.035, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+    frame = new_obj("PanelFrame", bmp, [M_GUN]); smooth_by_angle(frame.data, 50)
+    # copper trim on the frame top (faces facing PN)
+    frame.data.materials.append(M_CU)
+    for p in frame.data.polygons:
+        if SPEC["frame_copper"] and p.normal.dot(PN) > 0.6:
+            p.material_index = 1
+    parts.append(("PanelFrame", "modelled", "-", "raised bevelled frame around the glass, gunmetal (copper top: frame_copper)"))
+    # glass: radial UV for a deeper centre-to-edge glow
+    bmg = bmesh.new(); gv = [bmg.verts.new(P3(*glass2[i], -0.01)) for i in range(n)]
+    gc = bmg.verts.new(P3(*glass2.mean(0), -0.01))
+    for i in range(n):
+        bmg.faces.new((gc, gv[i], gv[(i + 1) % n]))
+    bmg.normal_update()
+    for f in bmg.faces:
         if f.normal.dot(PN) < 0:
             f.normal_flip()
-    acc = new_obj("FaceAccents", bml_, [M_GREY]); smooth_by_angle(acc.data, 179)
-    parts.append(("FaceAccents", "modelled", "-", "grey accent lines on the face: an inset outline and two bars each side of the haft"))
-parts.append(("Emblem", "modelled", "-", emb_desc))
+    gcol = bmg.verts.layers.float_color.new("glassgrad")       # 0 at the centre, 1 at the frame (an attribute survives the bake's join)
+    bmg.verts.ensure_lookup_table()
+    for i in range(len(bmg.verts)):                           # by index: gc was created last (index n)
+        bmg.verts[i][gcol] = (0.0, 0.0, 0.0, 1.0) if i == n else (1.0, 1.0, 1.0, 1.0)
+    glass = new_obj("PanelGlass", bmg, [M_GLASS]); smooth_by_angle(glass.data, 179)
+    gnt = M_GLASS.node_tree; gb = gnt.nodes["Principled BSDF"]
+    guv = gnt.nodes.new("ShaderNodeAttribute"); guv.attribute_name = "glassgrad"; gs = gnt.nodes.new("ShaderNodeSeparateXYZ"); gnt.links.new(guv.outputs["Vector"], gs.inputs[0])
+    gr = gnt.nodes.new("ShaderNodeMix"); gr.data_type = "RGBA"
+    if V71:
+        gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in EMBER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in OXBLOOD])
+    else:
+        gr.inputs["A"].default_value = lin4([c * SPEC["glass_centre"] for c in COPPER]); gr.inputs["B"].default_value = lin4([c * SPEC["glass_edge"] for c in COPPER])
+    gnt.links.new(gs.outputs["X"], gr.inputs["Factor"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Base Color"]); gnt.links.new(gr.outputs["Result"], gb.inputs["Emission Color"])
+    ges = gnt.nodes.new("ShaderNodeMapRange"); ges.inputs["To Min"].default_value = SPEC["glass_glow"][0]; ges.inputs["To Max"].default_value = SPEC["glass_glow"][1]
+    gnt.links.new(gs.outputs["X"], ges.inputs["Value"]); gnt.links.new(ges.outputs[0], gb.inputs["Emission Strength"])
+    gb.inputs["Roughness"].default_value = 0.12; gb.inputs["Coat Weight"].default_value = 1.0 if "Coat Weight" in gb.inputs else 0; gb.inputs["Metallic"].default_value = 0.0
+    parts.append(("PanelGlass", "modelled", "-", "flat glass, house copper, glow strongest at the centre"))
+    if SPEC["face"] == "flat":                                    # v7.2: a flat plate in house colour, like the vanilla frigates' colour fields
+        glass.name = "PanelPlate"; glass.data.materials[0] = M_FACE
+        parts[-1] = ("PanelPlate", "modelled", "-", "flat plate in the house copper inside the frame, emblem painted on, no glow")
+    # emblem, raised a little off the glass. gear_star = the canon house emblem (art_direction.md: a gear ring with a star inside);
+    # triangles = v7.0's three-part triangle (dropped: too close to a well-known existing emblem)
+    bme = bmesh.new(); ec = np.array([(glass2[:, 0].min() + glass2[:, 0].max()) / 2, glass2.mean(0)[1] - SPEC["emblem_drop"]])
+
+
+    def prism(poly_top, poly_bot):
+        """closed prism from two matching loops (top raised, bottom on the glass)"""
+        t = [bme.verts.new(P3(p[0], p[1], SPEC["emblem_raise"])) for p in poly_top]
+        b_ = [bme.verts.new(P3(p[0], p[1], -0.005)) for p in poly_bot]
+        k = len(t)
+        for i in range(k):
+            bme.faces.new((b_[i], b_[(i + 1) % k], t[(i + 1) % k], t[i]))
+        return t, b_
+
+
+    if SPEC["emblem"] == "hammer":
+        import importlib.util
+        _sp = importlib.util.spec_from_file_location("sigil", os.path.join(HERE, "46_sigil.py")); SG = importlib.util.module_from_spec(_sp)
+        _sp.loader.exec_module(SG)
+        from mathutils.geometry import tessellate_polygon
+        sp = SG.sigil(SPEC["sigil_style"]).simplify(SPEC.get("sigil_simplify", 0.006)); hs = SPEC["sigil_h"]   # fewer points: tri budget
+        for g in (list(sp.geoms) if hasattr(sp, "geoms") else [sp]):
+            loops = [np.array(g.exterior.coords[:-1]) * hs + ec] + [np.array(h_.coords[:-1]) * hs + ec for h_ in g.interiors]
+            tops = []
+            for lp in loops:
+                t_, _ = prism(lp, lp); tops += t_
+            tris = tessellate_polygon([[Vector((p_[0], p_[1], 0.0)) for p_ in lp] for lp in loops])
+            for tri in tris:
+                try:
+                    bme.faces.new([tops[k] for k in tri])
+                except ValueError:
+                    pass
+        emb_desc = f"hammer sigil (thorvald_sigil.webp, 46_sigil.py style '{SPEC['sigil_style']}'), " + \
+                   ("painted " + SPEC["emblem_colour"] + " on the house-colour plate, no glow" if SPEC["face"] == "flat" else "emissive")
+    elif SPEC["emblem"] == "gear_star":
+        Rg, N_t = SPEC["gear_r"], SPEC["gear_teeth"]; Rr, Rt, Ri = Rg * 0.80, Rg, Rg * 0.60   # root, tooth tip, ring inside
+        M_ = N_t * 8; outer, inner = [], []
+        for j in range(M_):
+            th = 2 * math.pi * j / M_ + math.pi / 2; ph = (j % 8) / 8.0
+            r_ = Rt if 0.125 <= ph <= 0.5 else Rr                      # a tooth over ~half of each period, square-ish flanks
+            outer.append(ec + r_ * np.array([math.cos(th), math.sin(th)])); inner.append(ec + Ri * np.array([math.cos(th), math.sin(th)]))
+        to, bo = prism(outer, outer); ti, bi = prism(inner, inner)
+        for i in range(M_):                                             # ring top between the two loops; inner wall faces inwards
+            bme.faces.new((to[i], to[(i + 1) % M_], ti[(i + 1) % M_], ti[i]))
+        star = []
+        for j in range(10):                                             # five-point star, point up, inside the ring
+            th = math.pi / 2 + j * math.pi / 5; r_ = Ri * 0.9 if j % 2 == 0 else Ri * 0.38
+            star.append(ec + r_ * np.array([math.cos(th), math.sin(th)]))
+        ts, bs = prism(star, star)
+        cc = bme.verts.new(P3(ec[0], ec[1], SPEC["emblem_raise"]))
+        for i in range(10):
+            bme.faces.new((cc, ts[i], ts[(i + 1) % 10]))
+        emb_desc = "canon gear-and-star (art_direction.md), copper-bronze, emissive, real geometry"
+    else:
+        H_e = SPEC["emblem_h"]; W_e = H_e * 1.155; ec = ec + np.array([0.0, 0.04])
+        A = ec + np.array([0, H_e * 2 / 3]); B = ec + np.array([-W_e / 2, -H_e / 3]); C = ec + np.array([W_e / 2, -H_e / 3])
+        mid = lambda p, q: (p + q) / 2
+        for tri in ((A, mid(A, B), mid(A, C)), (mid(A, B), B, mid(B, C)), (mid(A, C), mid(B, C), C)):
+            tc = sum(tri) / 3; tri = [tc + (p - tc) * 0.86 for p in tri]
+            t_, _ = prism(tri, tri); bme.faces.new(t_)
+        emb_desc = "three-part triangle (v7.0), emissive bright copper, real geometry"
+    bme.normal_update()
+    for f in bme.faces:                                                 # outward: away from the emblem's own centre / off the glass
+        c = f.calc_center_median(); out = (c - P3(ec[0], ec[1], 0.0)); out = out - PN * out.dot(PN)
+        want = PN if abs(f.normal.dot(PN)) > 0.7 else out
+        if f.normal.dot(want) < 0:
+            f.normal_flip()
+    emb = new_obj("Emblem", bme, [M_EMBF if SPEC["face"] == "flat" else M_EMB]); smooth_by_angle(emb.data, 30)
+    if SPEC["face"] == "flat" and SPEC["accent_lines"]:          # a few grey accent lines: an inset outline and two bars beside the haft
+        bml_ = bmesh.new(); hz = 0.006
+        def strip(loop_a, loop_b, closed=True):
+            A_ = [bml_.verts.new(P3(p_[0], p_[1], hz)) for p_ in loop_a]; B_ = [bml_.verts.new(P3(p_[0], p_[1], hz)) for p_ in loop_b]
+            k_ = len(A_)
+            for i in range(k_ if closed else k_ - 1):
+                bml_.faces.new((A_[i], A_[(i + 1) % k_], B_[(i + 1) % k_], B_[i]))
+        strip(offset_poly(glass2, -0.11), offset_poly(glass2, -0.16))
+        yb = ec[1] - SPEC["sigil_h"] * 0.33
+        for sx in (1, -1):
+            x0, x1 = ec[0] + sx * 0.3, ec[0] + sx * 0.78
+            strip([(x0, yb), (x1, yb)], [(x0, yb - 0.06), (x1, yb - 0.06)], closed=False)
+            strip([(x0, yb - 0.13), (x1 - sx * 0.12, yb - 0.13)], [(x0, yb - 0.19), (x1 - sx * 0.12, yb - 0.19)], closed=False)
+        bml_.normal_update()
+        for f in bml_.faces:
+            if f.normal.dot(PN) < 0:
+                f.normal_flip()
+        acc = new_obj("FaceAccents", bml_, [M_GREY]); smooth_by_angle(acc.data, 179)
+        parts.append(("FaceAccents", "modelled", "-", "grey accent lines on the face: an inset outline and two bars each side of the haft"))
+    parts.append(("Emblem", "modelled", "-", emb_desc))
 
 
 # ------------------------------------------------------------------ figure-8 cannon housings + twin barrels (right side; mirrored)
@@ -645,9 +714,134 @@ for lx, lz in SPEC["lights"]:
         lens = cyl(bml, p - nn * 0.05, nn, rl, rl * 0.8, 0.2, 20)
         for f in {f for v in lens["verts"] for f in v.link_faces}:
             f.material_index = 1
-lights = new_obj("BlueLights", bml, [M_GUN, M_BLUE]); smooth_by_angle(lights.data, 40)
-parts.append(("BlueLights", "modelled", "-", "round blue lenses in gunmetal rims (replace the Overlord light plates)"))
+lights = new_obj("Lights", bml, [M_GUN, M_BLUE]); smooth_by_angle(lights.data, 40)
+parts.append(("Lights", "modelled", "-", f"round {SPEC['light_colour']} lenses in gunmetal rims (replace the Overlord light plates)"))
 parts.append(("Hull", "concept", "side + front silhouettes", f"{NR} plates, copper plates {sorted(copper)}, soft bevels on seams only"))
+
+
+# ------------------------------------------------------------------ v7.3 emblem placement (owner compares a / b / c / d)
+#   top   : a flat dark deck panel on the crest top carrying the copper hammer sigil (the Kraken's deck-panel emblem)
+#   badge : a raised bright-copper block on the crest's front corner (the corner the game camera sees) with the sigil on top (the Cronos's gold block)
+#   flank : small dark sigils on the copper flank plates, behind each figure-8 (the Overlord's small side emblem)
+#   none  : no emblem (Altar, Monument, Folder Relay)
+from shapely.geometry import Point as _Pt, Polygon as _Poly
+from mathutils.geometry import tessellate_polygon
+hme = hull.data; hpid = hme.attributes["plate_id"]
+
+
+def load_sigil():
+    import importlib.util
+    sp_ = importlib.util.spec_from_file_location("sigil", os.path.join(HERE, "46_sigil.py")); m_ = importlib.util.module_from_spec(sp_)
+    sp_.loader.exec_module(m_)
+    return m_.sigil(SPEC["sigil_style"]).simplify(SPEC.get("sigil_simplify", 0.006))
+
+
+def frame_of(N, up_hint):
+    N = N.normalized(); U = (up_hint - N * up_hint.dot(N)).normalized(); return N, U, U.cross(N)     # right = up x normal
+
+
+def hull_range(O, N, U, Rt, hw, hh, n=9):
+    """lowest and highest hull point (height along N) over a hw x hh half-size rectangle around O"""
+    hs = []
+    for a_ in np.linspace(-1, 1, n):
+        for b_ in np.linspace(-1, 1, n):
+            p_ = O + Rt * float(a_ * hw) + U * float(b_ * hh)
+            h_ = bvh.ray_cast(p_ + N * 4.0, -N)
+            if h_[0] is not None:
+                hs.append((h_[0] - O).dot(N))
+    return (min(hs), max(hs)) if hs else (0.0, 0.0)
+
+
+def solid(bm_, poly, O, N, U, Rt, h_top, h_bot):
+    """extrude a shapely polygon (metres, in the (Rt, U) frame around O) from h_bot to h_top along N; top tessellated; outward normals"""
+    for g in (list(poly.geoms) if hasattr(poly, "geoms") else [poly]):
+        loops = [list(g.exterior.coords)[:-1]] + [list(h_.coords)[:-1] for h_ in g.interiors]
+        tops = []
+        for lp in loops:
+            t_ = [bm_.verts.new(O + Rt * float(x) + U * float(y) + N * h_top) for x, y in lp]
+            b_ = [bm_.verts.new(O + Rt * float(x) + U * float(y) + N * h_bot) for x, y in lp]
+            k = len(t_)
+            for i in range(k):
+                f_ = bm_.faces.new((b_[i], b_[(i + 1) % k], t_[(i + 1) % k], t_[i])); f_.normal_update()
+                c_ = f_.calc_center_median() + f_.normal * 0.004 - O
+                if g.buffer(1e-4).contains(_Pt(c_.dot(Rt), c_.dot(U))):
+                    f_.normal_flip()
+            tops += t_
+        for tri in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in lp] for lp in loops]):
+            try:
+                f_ = bm_.faces.new([tops[k] for k in tri]); f_.normal_update()
+                if f_.normal.dot(N) < 0:
+                    f_.normal_flip()
+            except ValueError:
+                pass
+
+
+def octagon(w, h, c):
+    return _Poly([(-w / 2 + c, -h / 2), (w / 2 - c, -h / 2), (w / 2, -h / 2 + c), (w / 2, h / 2 - c), (w / 2 - c, h / 2), (-w / 2 + c, h / 2),
+                  (-w / 2, h / 2 - c), (-w / 2, -h / 2 + c)])
+
+
+M_SIG_CU = material("SigilCopper", COPPER, metal=0.6, rough=0.4)
+M_SIG_DK = material("SigilDark", GUN_D, metal=0.4, rough=0.5)
+crest_faces = [p_ for p_ in hme.polygons if hpid.data[p_.index].value in crest]
+place = SPEC["emblem_place"]
+if place in ("top", "badge") and not crest_faces:
+    raise SystemExit("emblem_place needs crest plates")
+if crest_faces:
+    Cc = sum((p_.center * p_.area for p_ in crest_faces), Vector()) / sum(p_.area for p_ in crest_faces)
+    Nc = sum((p_.normal * p_.area for p_ in crest_faces), Vector()).normalized()
+if place == "top":
+    SIG = load_sigil(); hh = SPEC["deck_h"]; ww = hh * 0.86
+    N, U, Rt = frame_of(Nc, Vector((0, 1, 0)))                       # sigil "up" = towards the stern: upright to a camera in front
+    lo, hi = hull_range(Cc, N, U, Rt, ww / 2 + 0.15, hh / 2 + 0.15)
+    bmd = bmesh.new(); solid(bmd, octagon(ww + 0.3, hh + 0.3, 0.35), Cc, N, U, Rt, hi + 0.08, lo - 0.05)
+    deck = new_obj("DeckPanel", bmd, [M_GUN_D]); smooth_by_angle(deck.data, 30)
+    from shapely import affinity as _aff
+    bms = bmesh.new(); solid(bms, _aff.scale(SIG, hh * 0.82, hh * 0.82, origin=(0, 0)), Cc, N, U, Rt, hi + 0.095, hi + 0.07)
+    sg = new_obj("Emblem", bms, [M_SIG_CU]); smooth_by_angle(sg.data, 30)
+    parts += [("DeckPanel", "modelled", "-", "flat dark gunmetal deck panel on the crest top"),
+              ("Emblem", "modelled", "-", "copper hammer sigil on the deck panel (46_sigil.py 'simple')")]
+elif place == "badge":
+    SIG = load_sigil(); bb = SPEC["badge"]
+    vs_ = [hme.vertices[i].co for p_ in crest_faces for i in p_.vertices]
+    corner = max(vs_, key=lambda v: v.x - v.y)                       # front (-y) corner on the +x side: the one the game camera faces
+    to_c = Vector((Cc.x - corner.x, Cc.y - corner.y, 0.0)).normalized()
+    P = corner + to_c * (bb * 1.35)                                  # far enough in that it sits on the crest top, not on its sloped front
+    h_ = bvh.ray_cast(Vector((P.x, P.y, 30.0)), Vector((0, 0, -1))); O = h_[0] if h_[0] is not None else P
+    N, U, Rt = frame_of(Vector((0, 0, 1)), Vector((0, 1, 0)))
+    lo, hi = hull_range(O, N, U, Rt, bb / 2, bb / 2)
+    bmk = bmesh.new(); solid(bmk, octagon(bb, bb, 0.12), O, N, U, Rt, hi + 0.3, lo - 0.05)
+    blk = new_obj("BadgeBlock", bmk, [M_CU]); smooth_by_angle(blk.data, 30)
+    from shapely import affinity as _aff
+    bms = bmesh.new(); solid(bms, _aff.scale(SIG, bb * 0.72, bb * 0.72, origin=(0, 0)), O, N, U, Rt, hi + 0.315, hi + 0.29)
+    sg = new_obj("Emblem", bms, [M_SIG_DK]); smooth_by_angle(sg.data, 30)
+    parts += [("BadgeBlock", "modelled", "-", "raised bright-copper badge block on the crest's front corner"),
+              ("Emblem", "modelled", "-", "dark hammer sigil on the badge block")]
+elif place == "flank":
+    SIG = load_sigil(); fh = SPEC["flank_sigil_h"]; fw = fh * 0.86
+    from shapely import affinity as _aff
+    yc_ = SPEC["c8_y"] + SPEC["c8_R"] + 0.22 + fw / 2                # just behind the figure-8, at its waist height
+    bms = bmesh.new(); bmq = bmesh.new(); onplate = []
+    for sx in (1, -1):
+        pts_ = []
+        for dy in np.linspace(-fw / 2, fw / 2, 5):
+            for dz in np.linspace(-fh / 2, fh / 2, 5):
+                h_ = bvh.ray_cast(Vector((9 * sx, yc_ + dy, SPEC["c8_z"] + dz)), Vector((-sx, 0, 0)))
+                if h_[0] is not None:
+                    pts_.append(np.array(h_[0])); onplate.append(hpid.data[h_[2]].value in copper)
+        pts_ = np.array(pts_); c_ = Vector(pts_.mean(0)); _, _, vt_ = np.linalg.svd(pts_ - pts_.mean(0)); Nf = Vector(vt_[2])
+        if Nf.x * sx < 0:
+            Nf = -Nf
+        N, U, Rt = frame_of(Nf, Vector((0, 0, 1)))
+        lo, hi = hull_range(c_, N, U, Rt, fw / 2 + 0.12, fh / 2 + 0.12, n=7)
+        solid(bmq, octagon(fw + 0.24, fh + 0.24, 0.12), c_, N, U, Rt, hi + 0.05, lo - 0.04)     # small copper plaque (no copper hull here)
+        solid(bms, _aff.scale(SIG, fh, fh, origin=(0, 0)), c_, N, U, Rt, hi + 0.065, hi + 0.04)
+    plq = new_obj("FlankPlaques", bmq, [M_CU]); smooth_by_angle(plq.data, 30)
+    sg = new_obj("Emblem", bms, [M_SIG_DK]); smooth_by_angle(sg.data, 30)
+    print("flank sigils: share of their area on copper plates", round(sum(onplate) / max(len(onplate), 1), 2), flush=True)
+    parts += [("FlankPlaques", "modelled", "-", "two small bright-copper plaques behind the figure-8s"),
+              ("Emblem", "modelled", "-", "two small dark hammer sigils on the plaques")]
+print("emblem placement:", place, flush=True)
 
 # ------------------------------------------------------------------ ground, report
 objs = [o for o in bpy.data.objects if o.type == "MESH"]
@@ -657,7 +851,7 @@ for o in objs:
 pts = [(o.matrix_world @ v.co) for o in objs for v in o.data.vertices]
 mn = Vector([min(p[i] for p in pts) for i in range(3)]); mx = Vector([max(p[i] for p in pts) for i in range(3)])
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs)
-info = {"size_xyz_m": [round(v, 2) for v in (mx - mn)], "tris": tris, "objects": len(objs), "plates": NR,
+info = {"size_xyz_m": [round(v, 2) for v in (mx - mn)], "tris": tris, "emblem_place": SPEC["emblem_place"], "front": SPEC["front"], "objects": len(objs), "plates": NR,
         "copper_plates": sorted(copper), "colours": {"copper_0xB26E3C_linear": [round(c, 4) for c in COPPER],
         "gunmetal_0x2B2721_linear": [round(c, 4) for c in GUN], "gunmetal_0x23201C_linear": [round(c, 4) for c in GUN_D]},
         "parts": parts}

@@ -10,6 +10,13 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-03: vertical Thorvald frigate v7.3, emblem docs, rig-15 plan (nothing installed)
+
+- `thorvald_frigate_vertical/08_scripts/42_build_v7.py`: B (dark crest) is the default; `front: bands` (stacked armour bands cut into the hull, no face panel), `crest_trim`, matte oxblood, ember lights, `emblem_place` top/badge/flank/none. Options built and baked in `03_blender/v7_3/<option>/`; main files (`Thorvald_FrigateV_baked.blend`, `04_textures/`, `05_fbx_export/`) = option a until the owner picks. Old outputs archived (`_archive/v7_2_A_baked/`; `variant_B_dark_crest/` moved to `_archive/v7_2_B_dark_crest/`). Specs `v7_0.json`, `v7_2_A.json`, `v7_2_B_dark_crest.json` rebuild the older versions (approximately: shader details changed). Sheets `02_progress_photos/35_sheets_v7_3/`. `61_sheets.py --var` for any number of options.
+- `house_thorvald/`: the last gear-and-star mentions point to the hammer sigil (`units.md`, `heroes.md`, `faction_design.md`, `counsellors.md`, `image_index.md`).
+- `thorvald_frigate_vertical/RIG15_PLAN.md`: report on putting the model in the game on the Kraken rig 15 (steps, cdb changes, switching back). Report only.
+- HANDOFF: two rows (B chosen; front bands instead of a face emblem).
+
 ## 2026-12-02: vertical Thorvald frigate v7.2 + canon emblem change (nothing installed)
 
 - `house_thorvald/art_direction.md`: the hammer sigil (`images/thorvald_sigil.webp`) is the canon emblem, the gear-and-star is superseded (owner). `image_index.md`: row for the sigil. Other docs (`units.md`, `heroes.md`, `faction_design.md`, the banner row) still mention gear-and-star.

@@ -146,7 +146,7 @@ A shared cap of 5 alive from spawns (8 at 10,000 Hegemony). Ability: Oath (execu
 Details: `model_projects/thorvald/thorvald_sworn_sword/` (`IMPLEMENTATION_SPEC_REPORT.md`).
 
 **Trooper model:** a preview kitbash exists in `model_projects/thorvald_trooper/` (Commando torso and shoulders, Mercenary forearms, Duncan legs
-and belt/sash, Idualis02 head with a cloth half mask, a shoulder yoke, a kasa hat rebuilt from a Meshy sculpt's measured profile and a gear-and-star emblem,
+and belt/sash, Idualis02 head with a cloth half mask, a shoulder yoke, a kasa hat rebuilt from a Meshy sculpt's measured profile and a gear-and-star emblem (the old emblem: the house emblem is now the hammer sigil, see [art_direction.md](art_direction.md); swap it when the model is next touched),
 House Thorvald recolour; v6 is current: the Commando's own head with its cloth half mask, layered copper-edged yoke, slimmer shoulders, 9,162 triangles and
 1024 painted textures, audited against the vanilla targets). It plays the game's clips, is not exported to the game, and has no weapon or emblem yet.
 See that project's `SPEC.md`.

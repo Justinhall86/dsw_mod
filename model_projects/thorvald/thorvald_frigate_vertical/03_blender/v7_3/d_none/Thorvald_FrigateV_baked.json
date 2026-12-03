@@ -1,0 +1,17 @@
+{
+ "size_xyz_m": [
+  5.2,
+  6.47,
+  10.67
+ ],
+ "tris": 3482,
+ "verts": 1837,
+ "materials": 1,
+ "textures": {
+  "Thorvald_FrigateV_Albedo": "03_blender/v7_3/d_none/textures/Thorvald_FrigateV_Albedo.png",
+  "Thorvald_FrigateV_MetallicGlossAOEmiss": "03_blender/v7_3/d_none/textures/Thorvald_FrigateV_MetallicGlossAOEmiss.png",
+  "Thorvald_FrigateV_Normal": "03_blender/v7_3/d_none/textures/Thorvald_FrigateV_Normal.png"
+ },
+ "texture_size": 1024,
+ "fbx": "03_blender/v7_3/d_none/fbx/Thorvald_FrigateV.fbx"
+}
