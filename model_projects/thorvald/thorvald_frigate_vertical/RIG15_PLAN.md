@@ -1,6 +1,6 @@
 # Getting the vertical frigate into the game on the Kraken rig (rig 15): plan only
 
-Written 2026-12-03 for v7.3. **Nothing here has been done**: no game file, pak or `data.cdb` was touched. **[V]** = verified from the
+Written 2026-12-03 for v7.3; still valid for v7.4 (the main files). **Nothing here has been done**: no game file, pak or `data.cdb` was touched. **[V]** = verified from the
 files; **[I]** = inference, to be checked in the game. Background: `gallery/vehicles/frigate_lead/RIG_CHECK.md` (rig 29 vs rig 15).
 
 ## Where things stand now
@@ -12,14 +12,14 @@ files; **[I]** = inference, to be checked in the game. Background: `gallery/vehi
 | Model row `A_Frigate` | the same cruiser prefab on rig 29 (vanilla: Kraken prefab, rig 15, `inherit Kraken`, scale 1.6) | data.cdb, `data_vanilla_2026-10-28.cdb` **[V]** |
 | Kraken rig 15 | bones `B_ROOT` > `B_Body` only; clips Run, Idle, FightIdle, AttackRange, Death (fall events), Spawn (58 m drop); anim folder `/Anim/Kraken/`; B_Body bind 0.97 m up, 2.36 m along the body, no 90° turn | RIG_CHECK.md, data.cdb `Kraken` row **[V]** |
 | Vanilla Kraken prefab | `model Kraken` > `Muzzles` group (x 0.07, y −0.21, z 3.65, rotX −90, rotY −90) > `MuzzleA`, `MuzzleA_2..4`, `MuzzleB`, `MuzzleB_2..4`; plus a `constraint` node | `model_inputs/Vehicle/Atreide/Kraken/Prefab_Kraken.prefab` **[V]** |
-| Our model | static, one mesh, one material, 1024 px Albedo / MetallicGlossAOEmiss / Normal; 3.5 to 3.9k tris; built at in-game size (W 5.2 × L 6.5 × H 10.7 m), nose −Y, z up, bottom at z 0 | `03_blender/v7_3/<variant>/` **[V]** |
+| Our model | static, one mesh, one material, 1024 px Albedo / MetallicGlossAOEmiss / Normal; about 5.75k tris; built at in-game size (W 4.95 × L 6.5 × H 10.1 m), nose −Y, z up, bottom at z 0 | `03_blender/Thorvald_FrigateV_baked.blend` (v7.4) **[V]** |
 
 ## Steps
 
 The cruiser went through the same steps on rig 29 (`thorvald_frigate/08_scripts/80`–`84`). The new scripts would be adapted copies, retargeted from the
 Renegade to the Kraken.
 
-1. **Pick the emblem variant** (a/b/c/d) and keep its baked `.blend` as the export source.
+1. **Export source:** the main baked `.blend` (v7.4, sigil inlaid in the crest).
 2. **Export (new `80_export_rig15.py`, from `thorvald_frigate/08_scripts/80_export_cruiser.py`):**
    - Join into one mesh with one material (already the case).
    - Turn it so the nose matches the Kraken's raw nose direction. RIG_CHECK did not record which way that is: **read it from the Kraken HMD first [to check]**.
@@ -48,7 +48,7 @@ Renegade to the Kraken.
      - `rigName` 29 → **15**
      - `inherit` RenegadeFrigate → **Kraken**
      - scale 1.2 → **1.6** (or 1.0, per step 2)
-     - radius 10 → about 5, height 5 → about 11, for a 5 × 6.5 m footprint and 10.7 m height **[I: what the engine uses them for (selection, health bar, impacts) is worth a look with the hlboot skill]**
+     - radius 10 → about 5, height 5 → about 10, for a 5 × 6.5 m footprint and 10.1 m height **[I: what the engine uses them for (selection, health bar, impacts) is worth a look with the hlboot skill]**
      - Audio stays Cronos.
    - **`A_Frigate` stays on the cruiser.** The vertical frigate goes on the Thorvald row only.
    - Unit `TH_Frigate`:
@@ -72,7 +72,7 @@ Renegade to the Kraken.
 
 ## Risks [I]
 
-- **Rock and bob:** the Kraken clips were made for a 3 m flat ship that pivots on a B_Body 0.97 m up. A 10.7 m tower rocks about its foot, so ±1.4° (the Renegade's figure) moves the crest about 0.25 m.
+- **Rock and bob:** the Kraken clips were made for a 3 m flat ship that pivots on a B_Body 0.97 m up. A 10.1 m tower rocks about its foot, so ±1.4° (the Renegade's figure) moves the crest about 0.25 m.
   Probably fine; it shows in the first test.
 - **Death fall:** the Kraken's tilt may push the tall crest into the ground before the death FX hides it.
 - **Nose direction and bind:** only the round trip (step 4) proves these; the toolkit bind bug is known (CLAUDE.md).

@@ -73,7 +73,10 @@ SPEC = {
     "front": "bands",                  # bands | panel (v7.0-v7.2 framed panel)
     "band_z": [7.35, 6.05, 4.75, 3.45], "band_flare": 0.32, "band_lip": 0.12,   # seam heights (top down), outward step at each seam, lip height
     "crest_trim": 0.86,                # x scale of the crest (blended in above crest_from_z) so it is not much wider than the banded body
-    "emblem_place": "none",            # top (deck panel on the crest) | badge (raised copper block, crest front corner) | flank (small, by the guns) | none
+    "emblem_place": "inlay",           # inlay (v7.4, chosen: one flattened crest facet, copper sigil flush in it) | top (v7.3 a: deck panel) | badge | flank | none
+    "inlay_h": 1.72, "inlay_facet": [2.3, 2.6], "inlay_raise": 0.006,   # sigil height (as option a), sigil footprint for the plane fit, sigil top above the facet
+    "inlay_level_pct": 20, "inlay_cut_r": 1.5, "inlay_fall": 1.0,   # facet = a cut: plane at this percentile of the crest under the sigil, cut within this radius (20: flatter facet, crest 0.15 m lower)
+    "band_flatten": 0.8,               # v7.4: straighten each band's vertical profile (0 = as cut, 1 = ruled between its top and bottom edges)
     "deck_h": 2.1, "badge": 0.95, "flank_sigil_h": 0.85,
     "oxblood_rough": 0.78, "oxblood_metal": 0.12,                 # oxblood stays a matte paint: no pink highlights
     "light_colour": "ember",           # ember (#E87024, v7.3) | blue
@@ -146,6 +149,40 @@ if SPEC.get("crest_trim", 1.0) != 1.0:                    # v7.3: trim the crest
     for v in hull.data.vertices:
         k = min(1.0, max(0.0, (v.co.z - (z0 - 0.2)) / 1.0)); k = k * k * (3 - 2 * k)
         v.co.x *= 1.0 + (SPEC["crest_trim"] - 1.0) * k
+INLAY = None
+if SPEC["emblem_place"] == "inlay":                         # v7.4: flatten one central facet of the crest top (full-resolution hull, before decimation)
+    vs_ = hull.data.vertices; ztop_ = max(v.co.z for v in vs_)
+    topv = [v for v in vs_ if v.co.z > ztop_ - 0.6]; cy_ = sum(v.co.y for v in topv) / len(topv)
+    near = [v for v in vs_ if v.co.x ** 2 + (v.co.y - cy_) ** 2 < 1.2 ** 2 and v.co.z > ztop_ - 1.5 and v.normal.z > 0.3]
+    pts_ = np.array([v.co[:] for v in near]); c_ = pts_.mean(0); _, _, vt_ = np.linalg.svd(pts_ - c_); n_ = vt_[2]
+    if n_[2] < 0:
+        n_ = -n_
+    FN, FC = Vector(n_), Vector(c_); FU = (Vector((0, 1, 0)) - FN * FN.y).normalized(); FR = FU.cross(FN)
+    fw_, fh_ = SPEC["inlay_facet"]; nflat = 0
+    foot = [v for v in vs_ if abs((v.co - FC).dot(FR)) <= fw_ / 2 and abs((v.co - FC).dot(FU)) <= fh_ / 2
+            and (v.co - FC).dot(FN) > -0.8 and v.normal.z > 0.0]
+    # a CUT, not a fill: the plane sits low enough that most of the sigil's footprint lies above it, and only what is above it is pushed
+    # down, so the facet's outline is where the plane meets the dome (raising the low points instead built a box-like plateau)
+    FC = FC + FN * float(np.percentile([(v.co - FC).dot(FN) for v in foot], SPEC["inlay_level_pct"]))
+    rf_ = SPEC.get("inlay_fall", 1.0)                       # the cut fades out over this distance past inlay_cut_r (a hard edge left a step/crease)
+    for v in vs_:
+        q = v.co - FC; d = q.dot(FN)
+        if d <= 0 or v.normal.z <= 0.0:
+            continue
+        rr = math.hypot(q.dot(FR), q.dot(FU))
+        k = 1.0 if rr < SPEC["inlay_cut_r"] else max(0.0, 1.0 - (rr - SPEC["inlay_cut_r"]) / rf_)
+        if k > 0:
+            k = k * k * (3 - 2 * k); v.co -= FN * d * k; nflat += 1
+    for v in (vs_ if SPEC.get("inlay_fill", False) else []):   # optional fill of the low spots under the sigil (off: it made a steep ledge)
+        q = v.co - FC; d = q.dot(FN)
+        if d >= 0 or d < -0.25 or v.normal.z <= 0.0:
+            continue
+        ex = max(abs(q.dot(FR)) - fw_ / 2, abs(q.dot(FU)) - fh_ / 2, 0.0)
+        k = max(0.0, 1.0 - ex / 0.6)
+        if k > 0:
+            k = k * k * (3 - 2 * k); v.co -= FN * d * k; nflat += 1
+    INLAY = (FC, FN)
+    print("inlay facet: verts flattened", nflat, "normal", [round(x, 2) for x in FN], flush=True)
 bvh0 = BVHTree.FromObject(hull, bpy.context.evaluated_depsgraph_get())
 
 # ------------------------------------------------------------------ panel shape and plane (before the planar dissolve)
@@ -244,9 +281,43 @@ if SPEC["front"] == "bands":
         for zc_ in (zs, zs - lip):
             g = list(bmb.verts) + list(bmb.edges) + list(bmb.faces)
             bmesh.ops.bisect_plane(bmb, geom=g, plane_co=(0, 0, zc_), plane_no=(0, 0, 1), dist=1e-4)
+    # the cuts leave tiny edges where a ring passes near an existing vertex; the seam bevel's overlap clamp is global, so one tiny edge
+    # shrinks every bevel on the ship to nothing (v7.3). Snap vertices near a cut onto it and merge the near-duplicates.
+    cuts_ = sorted(set(seams + [zs - lip for zs in seams]))
+    for v in bmb.verts:
+        for zc_ in cuts_:
+            if abs(v.co.z - zc_) < 0.06:
+                v.co.z = zc_; break
+    bmesh.ops.remove_doubles(bmb, verts=list(bmb.verts), dist=0.05)
+    bmesh.ops.dissolve_degenerate(bmb, dist=1e-4, edges=list(bmb.edges))
     bmb.normal_update()
     zbot = min(v.co.z for v in bmb.verts)
     tops = [zs - lip for zs in seams]                         # each band's top edge, tucked under the lip above it
+    bf = SPEC.get("band_flatten", 0.0)
+    if bf:                                                    # v7.4: straighten each band between its top and bottom edge (no tyre bulge)
+        for k in range(len(seams) - 1):
+            zt, zb = tops[k], seams[k + 1]
+            rT = [v for v in bmb.verts if abs(v.co.z - zt) < 2e-3]; rB = [v for v in bmb.verts if abs(v.co.z - zb) < 2e-3]
+            inner = [v for v in bmb.verts if zb + 2e-3 < v.co.z < zt - 2e-3]
+            if len(rT) < 3 or len(rB) < 3 or not inner:
+                continue
+            allv = rT + rB + inner; cx = sum(v.co.x for v in allv) / len(allv); cy = sum(v.co.y for v in allv) / len(allv)
+            def polar(ring):
+                return sorted((math.atan2(v.co.y - cy, v.co.x - cx), math.hypot(v.co.x - cx, v.co.y - cy)) for v in ring)
+            def r_at(pol, th):
+                for i in range(len(pol)):
+                    a0, r0 = pol[i - 1]; a1, r1 = pol[i]
+                    if i == 0:
+                        a0 -= 2 * math.pi
+                    if a0 <= th <= a1:
+                        return r0 + (r1 - r0) * (th - a0) / max(a1 - a0, 1e-6)
+                a0, r0 = pol[-1]; a1, r1 = pol[0]; a1 += 2 * math.pi; th2 = th if th >= a0 else th + 2 * math.pi
+                return r0 + (r1 - r0) * (th2 - a0) / max(a1 - a0, 1e-6)
+            PT, PB = polar(rT), polar(rB)
+            for v in inner:
+                th = math.atan2(v.co.y - cy, v.co.x - cx); r = math.hypot(v.co.x - cx, v.co.y - cy); t = (zt - v.co.z) / (zt - zb)
+                rn_ = r + bf * ((1 - t) * r_at(PT, th) + t * r_at(PB, th) - r)
+                v.co.x = cx + math.cos(th) * rn_; v.co.y = cy + math.sin(th) * rn_
     def band_offset(z):
         """outward offset at height z. Crest (above the first seam): 0. Band k runs from -f/2 at its top (tops[k]) to +f/2 at its bottom
         edge (seams[k+1]), so it laps over the next band. The chin (below the last lip) runs from -f/2 back to 0 at the tip."""
@@ -350,12 +421,21 @@ bw = me.attributes.get("bevel_weight_edge") or me.attributes.new("bevel_weight_e
 for i in range(len(me.edges)):
     bw.data[i].value = 1.0 if i in seam_idx else 0.0
 smooth_by_angle(me, 179, extra_sharp=seam_idx)            # sharp only at seams
+print("shortest hull edge before the bevel:", round(min((me.vertices[e_.vertices[0]].co - me.vertices[e_.vertices[1]].co).length for e_ in me.edges), 4), flush=True)
 bev = hull.modifiers.new("bevel", "BEVEL"); bev.limit_method = "WEIGHT"; bev.width = SPEC["bevel_w"]; bev.segments = SPEC["bevel_seg"]
 bev.harden_normals = True; bev.profile = 0.6; bev.miter_outer = "MITER_ARC"; bev.use_clamp_overlap = True
 bpy.ops.object.modifier_apply(modifier=bev.name)
 _bm = bmesh.new(); _bm.from_mesh(me)                     # the bevel leaves zero-area slivers at tight corners: dissolve them
 _n0 = len(_bm.faces); bmesh.ops.dissolve_degenerate(_bm, dist=2e-3, edges=list(_bm.edges)); _bm.to_mesh(me); _bm.free()
 print("degenerate faces removed:", _n0 - len(me.polygons), "custom normals:", me.has_custom_normals, flush=True)
+# v7.4: normals are (re)made AFTER the cleanup, so they cannot be lost by it: area-weighted, keeping the seam sharp edges
+for p_ in me.polygons:
+    p_.use_smooth = True
+wn = hull.modifiers.new("wn", "WEIGHTED_NORMAL"); wn.mode = "FACE_AREA"; wn.weight = 50; wn.keep_sharp = True
+bpy.ops.object.modifier_apply(modifier=wn.name)
+print("weighted normals: custom normals", me.has_custom_normals, flush=True)
+if not me.has_custom_normals:                                # v7.3 shipped like this (bevel collapsed at the band lips): never again silently
+    raise SystemExit("BUILD_FAILED: the seam bevel collapsed and the custom normals were lost (check band_lip vs bevel_w)")
 tr = hull.modifiers.new("tri", "TRIANGULATE"); tr.keep_custom_normals = True
 bpy.ops.object.modifier_apply(modifier=tr.name)
 # copper colour mass: whole plates. (1) the plates under each figure-8 (rays from the side over its area), (2) big upward crest plates
@@ -709,6 +789,7 @@ for lx, lz in SPEC["lights"]:
         p, nn = h[0], h[1]
         if nn.y > 0:
             nn = -nn
+        nn = (nn * 0.35 + Vector((0, -1, 0)) * 0.65).normalized()   # face forward mostly: one sideways chin facet turned a lens sideways (v7.4)
         rl = SPEC["light_r"]
         rim = cyl(bml, p - nn * 0.12, nn, rl * 1.3, rl * 1.22, 0.2, 20)
         lens = cyl(bml, p - nn * 0.05, nn, rl, rl * 0.8, 0.2, 20)
@@ -790,7 +871,16 @@ if place in ("top", "badge") and not crest_faces:
 if crest_faces:
     Cc = sum((p_.center * p_.area for p_ in crest_faces), Vector()) / sum(p_.area for p_ in crest_faces)
     Nc = sum((p_.normal * p_.area for p_ in crest_faces), Vector()).normalized()
-if place == "top":
+if place == "inlay":                                           # copper sigil flush in the flattened crest facet (no deck panel)
+    from shapely import affinity as _aff
+    SIG = load_sigil(); hh = SPEC["inlay_h"]; ww = hh * 0.86
+    FC, FN = INLAY; N, U, Rt = frame_of(FN, Vector((0, 1, 0)))
+    lo, hi = hull_range(FC, N, U, Rt, ww / 2, hh / 2)
+    print("inlay facet flatness over the sigil: lo", round(lo, 3), "hi", round(hi, 3), flush=True)
+    bms = bmesh.new(); solid(bms, _aff.scale(SIG, hh, hh, origin=(0, 0)), FC, N, U, Rt, hi + SPEC["inlay_raise"], lo - 0.01)
+    sg = new_obj("Emblem", bms, [M_SIG_CU]); smooth_by_angle(sg.data, 30)
+    parts.append(("Emblem", "modelled", "-", "copper hammer sigil inlaid flush in a flattened crest facet (46_sigil.py 'simple')"))
+elif place == "top":
     SIG = load_sigil(); hh = SPEC["deck_h"]; ww = hh * 0.86
     N, U, Rt = frame_of(Nc, Vector((0, 1, 0)))                       # sigil "up" = towards the stern: upright to a camera in front
     lo, hi = hull_range(Cc, N, U, Rt, ww / 2 + 0.15, hh / 2 + 0.15)
