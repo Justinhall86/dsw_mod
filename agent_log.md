@@ -10,6 +10,10 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-03: vertical Thorvald frigate v7.6 (nothing installed)
+
+- `42_build_v7.py`: `front: panels` (default): no band cuts/flare/lips; larger body plates (crest keeps its own plates, none cross); two painted horizontal seams; five brushed-steel inset tiles with dark borders. `specs/v7_5.json` = `front: bands`. Main files = v7.6; v7.5 bake archived in `_archive/v7_5_baked/`. Sheets `02_progress_photos/38_sheets_v7_6/` (v7.5 beside v7.6). HANDOFF row added; `RIG15_PLAN.md` sizes updated.
+
 ## 2026-12-03: vertical Thorvald frigate v7.5 (nothing installed)
 
 - `42_build_v7.py`: suspensor drum stack (chin cut, ember ring), crest-side and stern vent grilles (slats painted via a `gril` attribute), stern ember lights, brushed steel (breeches, collars, rims), shallow solid muzzles, a hand-painted shader layer on every non-glowing material (height/facing fade, mottle, bevel+AO edge wear and seams, low grime), fewer segments to hold the budget. `specs/v7_4.json` switches all of it off. `50_bake.py`: 128 samples for the albedo. New `73_closeup.py` (close-up next to vanilla frigates). Main files = v7.5; v7.4 bake archived in `_archive/v7_4_baked/`. Sheets `02_progress_photos/37_sheets_v7_5/`. HANDOFF row added.

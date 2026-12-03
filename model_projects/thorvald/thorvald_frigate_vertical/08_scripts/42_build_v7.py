@@ -72,7 +72,11 @@ SPEC = {
     "crest_style": "dark",             # copper: crest top copper (v7.2 A); dark: crest top oxblood, crest side band bright copper (B, chosen 2026-12-03)
     "trim": "bright_copper",           # bronze | bright_copper: figure-8 rims (and the frame top when frame_copper)
     # v7.3 (owner 2026-12-03): no face panel; stacked horizontal armour bands down the body, each flaring out to a lip over the next
-    "front": "bands",                  # bands | panel (v7.0-v7.2 framed panel)
+    "front": "panels",                 # panels (v7.6: smooth faceted body, painted seams, steel tiles) | bands (v7.3-v7.5) | panel (v7.0-v7.2 framed panel)
+    "panel_seams_z": [6.0, 4.0], "seam_w": 0.035,
+    "panel_plate_deg": 22, "panel_plate_min_area": 1.0, "panel_plate_flatten": 0.5,   # panels mode: fewer, larger plates (the decimated body is many thin horizontal facets)          # painted horizontal seams (fine, recessed look) dividing the body into a few panels
+    "steel_tiles": [["front", -0.5, 3.6, 0.38, 0.28], ["front", 0.0, 3.6, 0.38, 0.28], ["front", 0.5, 3.6, 0.38, 0.28],
+                    ["side", 0.15, 2.75, 0.55, 0.36]],    # [where, x (front) or y (side), z, w, h]: brushed-steel inset tiles; "side" = both flanks
     "band_z": [7.35, 6.05, 4.75, 3.45], "band_flare": 0.32, "band_lip": 0.12,   # seam heights (top down), outward step at each seam, lip height
     "crest_trim": 0.86,                # x scale of the crest (blended in above crest_from_z) so it is not much wider than the banded body
     "emblem_place": "inlay",           # inlay (v7.4, chosen: one flattened crest facet, copper sigil flush in it) | top (v7.3 a: deck panel) | badge | flank | none
@@ -285,9 +289,9 @@ bpy.ops.object.modifier_apply(modifier=pl.name)
 # ------------------------------------------------------------------ v7.3 armour bands: cut at each seam (and a lip just under it), flare each band
 # outwards towards its bottom edge so it laps over the band below; the lip faces are flagged so the plates keep them as seams
 HOVER = None
-if SPEC["front"] == "bands":
+if SPEC["front"] in ("bands", "panels"):                      # v7.6 panels: the same block without the band cuts, flare and lips
     bmb = bmesh.new(); bmb.from_mesh(hull.data)
-    seams = SPEC["band_z"]; lip = SPEC["band_lip"]; f_ = SPEC["band_flare"]
+    seams = SPEC["band_z"] if SPEC["front"] == "bands" else []; lip = SPEC["band_lip"]; f_ = SPEC["band_flare"]
     for zs in seams:
         for zc_ in (zs, zs - lip):
             g = list(bmb.verts) + list(bmb.edges) + list(bmb.faces)
@@ -348,7 +352,7 @@ if SPEC["front"] == "bands":
         cx = sum(x for x, _ in sel) / len(sel); cy = sum(y for _, y in sel) / len(sel)
         return cx, cy, max(0.3, sum(math.hypot(x - cx, y - cy) for x, y in sel) / len(sel))
     cache = {}
-    for v in bmb.verts:
+    for v in (bmb.verts if seams else []):
         o_ = band_offset(v.co.z)
         if abs(o_) < 1e-6:
             continue
@@ -383,8 +387,17 @@ if SPEC["front"] == "bands":
 bm = bmesh.new(); bm.from_mesh(hull.data)
 bmesh.ops.triangulate(bm, faces=list(bm.faces))
 bm.faces.ensure_lookup_table(); bm.edges.ensure_lookup_table(); bm.verts.ensure_lookup_table()
+PL_DEG = SPEC["panel_plate_deg"] if SPEC["front"] == "panels" else SPEC["plate_deg"]
+PL_MIN = SPEC["panel_plate_min_area"] if SPEC["front"] == "panels" else SPEC["plate_min_area"]
+PL_FLAT = SPEC["panel_plate_flatten"] if SPEC["front"] == "panels" else SPEC["plate_flatten"]
 _lipl = bm.faces.layers.int.get("lip")
 is_lip = [bool(_lipl and f[_lipl]) for f in bm.faces]      # v7.3 band lips: their own plates, never merged (they are the band seams)
+# v7.6: the larger panel settings apply to the body only; the crest keeps v7.5's plates (its oxblood top and copper band) and no plate crosses
+ZC_ = SPEC["crest_from_z"] if SPEC["front"] == "panels" else -1e9
+zone = [1 if f.calc_center_median().z > ZC_ else 0 for f in bm.faces]
+DEG_Z = {1: SPEC["plate_deg"], 0: PL_DEG}; MIN_Z = {1: SPEC["plate_min_area"], 0: PL_MIN}; FLAT_Z = {1: SPEC["plate_flatten"], 0: PL_FLAT}
+if SPEC["front"] != "panels":
+    DEG_Z[1], MIN_Z[1], FLAT_Z[1] = PL_DEG, PL_MIN, PL_FLAT
 region = [-1] * len(bm.faces); rnorm, rarea = [], []
 for f in sorted(bm.faces, key=lambda f: -f.calc_area()):
     if region[f.index] >= 0:
@@ -394,7 +407,8 @@ for f in sorted(bm.faces, key=lambda f: -f.calc_area()):
         g = stack.pop()
         for e in g.edges:
             for h in e.link_faces:
-                if region[h.index] < 0 and is_lip[h.index] == is_lip[f.index] and h.normal.angle(acc.normalized(), 3.14) < math.radians(SPEC["plate_deg"]):
+                if region[h.index] < 0 and is_lip[h.index] == is_lip[f.index] and zone[h.index] == zone[f.index] \
+                        and h.normal.angle(acc.normalized(), 3.14) < math.radians(DEG_Z[zone[f.index]]):
                     region[h.index] = rid; acc = acc + h.normal * h.calc_area(); area += h.calc_area(); stack.append(h)
     rnorm.append(acc.normalized()); rarea.append(area)
 # merge small regions into the most similar neighbour
@@ -404,7 +418,10 @@ for _ in range(20):
         rarea[region[f.index]] += f.calc_area(); acc[region[f.index]] += f.normal * f.calc_area()
     rnorm = [a.normalized() if a.length else Vector((0, 0, 1)) for a in acc]
     lipreg = {region[f.index] for f in bm.faces if is_lip[f.index]}
-    small = [r for r in range(len(rnorm)) if 0 < rarea[r] < SPEC["plate_min_area"] and r not in lipreg]
+    rzone = {}
+    for f in bm.faces:
+        rzone[region[f.index]] = zone[f.index]
+    small = [r for r in range(len(rnorm)) if 0 < rarea[r] < MIN_Z[rzone.get(r, 0)] and r not in lipreg]
     if not small:
         break
     remap = {}
@@ -416,7 +433,7 @@ for _ in range(20):
             for e in f.edges:
                 for h in e.link_faces:
                     rr = region[h.index]
-                    if rr != r and rr not in remap and rr not in lipreg:
+                    if rr != r and rr not in remap and rr not in lipreg and rzone.get(rr) == rzone.get(r):
                         nb[rr] = nb.get(rr, 0) + e.calc_length()
         if nb:
             remap[r] = min(nb, key=lambda rr: rnorm[r].angle(rnorm[rr], 3.14) - 0.02 * nb[rr])
@@ -426,6 +443,7 @@ for _ in range(20):
 used = sorted(set(region)); ren = {r: i for i, r in enumerate(used)}; region = [ren[r] for r in region]
 NR = len(used)
 # region planes, pull plate interiors flat
+rzone_final = {region[f.index]: zone[f.index] for f in bm.faces}
 cent = [Vector() for _ in range(NR)]; area = [0.0] * NR; acc = [Vector() for _ in range(NR)]
 for f in bm.faces:
     r = region[f.index]; a = f.calc_area(); cent[r] += f.calc_center_median() * a; area[r] += a; acc[r] += f.normal * a
@@ -433,7 +451,7 @@ cent = [c / max(a, 1e-9) for c, a in zip(cent, area)]; rn = [a.normalized() for 
 for v in bm.verts:
     rs = {region[f.index] for f in v.link_faces}
     if len(rs) == 1:
-        r = rs.pop(); d = (v.co - cent[r]).dot(rn[r]); v.co -= rn[r] * d * SPEC["plate_flatten"]
+        r = rs.pop(); d = (v.co - cent[r]).dot(rn[r]); v.co -= rn[r] * d * FLAT_Z[rzone_final.get(r, 0)]
 seams = [e for e in bm.edges if len(e.link_faces) == 2 and region[e.link_faces[0].index] != region[e.link_faces[1].index]]
 print("plates:", NR, "seam edges:", len(seams), flush=True)
 lay = bm.faces.layers.int.new("plate_id")
@@ -522,6 +540,35 @@ nt.links.new(mix.outputs["Result"], mixo.inputs["A"]); nt.links.new(o_r.outputs[
 mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"; mul.inputs["Factor"].default_value = 1.0
 nt.links.new(mix.outputs["Result"], mul.inputs["A"]); nt.links.new(sep.outputs["Red"], mul.inputs["B"])
 nt.links.new(mul.outputs["Result"], b.inputs["Base Color"])
+SEAM_NODES = []                                              # v7.6: painted panel seams (their heights are corrected after grounding)
+if SPEC["front"] == "panels" and SPEC.get("panel_seams_z"):
+    w_ = SPEC["seam_w"]; dark_ = None; lite_ = None
+    def _m(op, a, b_=None):
+        n = nt.nodes.new("ShaderNodeMath"); n.operation = op
+        for i, x in enumerate((a, b_)):
+            if x is None:
+                continue
+            if isinstance(x, (int, float)):
+                n.inputs[i].default_value = x
+            else:
+                nt.links.new(x, n.inputs[i])
+        return n
+    def _band(zc, half, soft):
+        sub = _m("SUBTRACT", sxyz.outputs["Z"], zc); SEAM_NODES.append(sub)
+        ab = _m("ABSOLUTE", sub.outputs[0]); mr_ = nt.nodes.new("ShaderNodeMapRange"); mr_.clamp = True
+        nt.links.new(ab.outputs[0], mr_.inputs["Value"]); mr_.inputs["From Min"].default_value = half; mr_.inputs["From Max"].default_value = half + soft
+        mr_.inputs["To Min"].default_value = 1.0; mr_.inputs["To Max"].default_value = 0.0
+        return mr_.outputs[0]
+    for zs in SPEC["panel_seams_z"]:
+        d_ = _band(zs, w_ * 0.3, w_ * 0.4)                  # the dark groove
+        l_ = _band(zs - w_ * 1.1, w_ * 0.2, w_ * 0.4)        # a faint worn lip just below it (reads as recessed under a top light)
+        dark_ = d_ if dark_ is None else _m("MAXIMUM", dark_, d_).outputs[0]
+        lite_ = l_ if lite_ is None else _m("MAXIMUM", lite_, l_).outputs[0]
+    sd = nt.nodes.new("ShaderNodeMix"); sd.data_type = "RGBA"; nt.links.new(_m("MULTIPLY", dark_, 0.8).outputs[0], sd.inputs["Factor"])
+    nt.links.new(mul.outputs["Result"], sd.inputs["A"]); sd.inputs["B"].default_value = (0.004, 0.004, 0.004, 1)
+    sl = nt.nodes.new("ShaderNodeMix"); sl.data_type = "RGBA"; sl.blend_type = "SCREEN"; nt.links.new(_m("MULTIPLY", lite_, 0.35).outputs[0], sl.inputs["Factor"])
+    nt.links.new(sd.outputs["Result"], sl.inputs["A"]); sl.inputs["B"].default_value = (0.3, 0.29, 0.27, 1)
+    nt.links.new(sl.outputs["Result"], b.inputs["Base Color"])
 mt = nt.nodes.new("ShaderNodeMapRange"); mt.inputs["To Min"].default_value = 0.55; mt.inputs["To Max"].default_value = 0.7
 nt.links.new(sep.outputs["Green"], mt.inputs["Value"])
 rg = nt.nodes.new("ShaderNodeMapRange"); rg.inputs["To Min"].default_value = 0.42; rg.inputs["To Max"].default_value = 0.5
@@ -1060,6 +1107,33 @@ if SPEC.get("rear_grille"):                                   # the stern: one g
         parts.append(("RearLights", "modelled", "-", "two small ember lights on the stern"))
     else:
         bmr.free()
+ntile = 0
+if SPEC["front"] == "panels":                               # v7.6: a handful of brushed-steel inset tiles (a dark border makes them read inset)
+    bmt = bmesh.new(); bmtb = bmesh.new()
+    for where, a_, zt_, tw, th in SPEC.get("steel_tiles", []):
+        hits = []
+        if where == "front":
+            h_ = bvh.ray_cast(Vector((a_, -20, zt_)), Vector((0, 1, 0)))
+            if h_[0] is not None:
+                n_ = h_[1] if h_[1].y < 0 else -h_[1]; hits.append((h_[0], (n_ * 0.5 + Vector((0, -1, 0)) * 0.5).normalized()))
+        else:
+            for sx in (1, -1):
+                h_ = bvh.ray_cast(Vector((9 * sx, a_, zt_)), Vector((-sx, 0, 0)))
+                if h_[0] is not None:
+                    n_ = h_[1] if h_[1].x * sx > 0 else -h_[1]; hits.append((h_[0], n_))
+        for O_, N_ in hits:
+            N, U, Rt = frame_of(N_, Vector((0, 0, 1)))
+            lo, hi = hull_range(O_, N, U, Rt, tw / 2 + 0.04, th / 2 + 0.04, n=5)
+            solid(bmtb, octagon(tw + 0.07, th + 0.07, 0.03), O_, N, U, Rt, hi + 0.006, lo - 0.03)   # dark border
+            solid(bmt, octagon(tw, th, 0.02), O_, N, U, Rt, hi + 0.012, hi - 0.01)                # the steel tile
+            ntile += 1
+    if ntile:
+        tb_ = new_obj("TileBorders", bmtb, [M_GUN_D]); smooth_by_angle(tb_.data, 30)
+        tl_ = new_obj("SteelTiles", bmt, [M_STEEL]); smooth_by_angle(tl_.data, 30)
+        parts.append(("SteelTiles", "modelled", "-", f"{ntile} brushed-steel inset tiles (row of three low on the front, one per flank)"))
+    else:
+        bmt.free(); bmtb.free()
+print("v7.6 steel tiles:", ntile, flush=True)
 if ngr:
     parts.append(("Grilles", "modelled", "-", f"{ngr} dark vent grilles (crest sides, stern); slats painted, not modelled"))
 print("v7.5 components: hover", bool(HOVER), "grilles", ngr, flush=True)
@@ -1160,6 +1234,8 @@ objs = [o for o in bpy.data.objects if o.type == "MESH"]
 zmin = min((o.matrix_world @ v.co).z for o in objs for v in o.data.vertices)
 for o in objs:
     o.data.transform(Matrix.Translation((0, 0, -zmin)))
+for n_ in SEAM_NODES:                                        # painted seams follow the grounding shift
+    n_.inputs[1].default_value -= zmin
 pts = [(o.matrix_world @ v.co) for o in objs for v in o.data.vertices]
 mn = Vector([min(p[i] for p in pts) for i in range(3)]); mx = Vector([max(p[i] for p in pts) for i in range(3)])
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs)

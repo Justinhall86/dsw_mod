@@ -1,0 +1,12 @@
+{
+ "tris": 2975,
+ "smooth_faces": 2975,
+ "flat_faces": 0,
+ "tri_area_m2_median": 0.0076,
+ "tri_area_m2_p90": 0.2715,
+ "tris_under_0.05m2": 2250,
+ "faces_pointing_inward": 525,
+ "normalmap_deviation_deg_median": 0.0,
+ "normalmap_deviation_deg_p90": 0.0,
+ "normalmap_texels_over_10deg_pct": 0.2
+}
