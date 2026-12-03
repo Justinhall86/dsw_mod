@@ -21,7 +21,9 @@ def masks(path):
     cd = bpy.data.cameras.new("C"); cd.type = "ORTHO"; cd.ortho_scale = 12.0
     cam = bpy.data.objects.new("C", cd); sc.collection.objects.link(cam); sc.camera = cam
     h = bpy.data.objects.get("Hull")            # align on the hull's bottom (v6's chin cone set its ground line)
-    hz = min((h.matrix_world @ v.co).z for v in h.data.vertices) if h else 0.0
+    top = os.environ.get("ALIGN") == "top"                # ALIGN=top: line the hulls up on their top (when the bottom changed, e.g. v7.5's suspensor)
+    zs_ = [(h.matrix_world @ v.co).z for v in h.data.vertices] if h else [0.0]
+    hz = (max(zs_) - 10.5) if top else min(zs_)
     c = Vector((0, 0, 5.4 + hz)); out = {}
     for n, d in VIEWS.items():
         cam.location = c + Vector(d).normalized() * 40; cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()

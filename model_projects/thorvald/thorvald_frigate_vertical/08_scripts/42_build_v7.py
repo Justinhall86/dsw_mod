@@ -48,6 +48,8 @@ EMBER = srgb2lin(0xE87024)             # ember orange "hot" (blade fire, pinstri
 OXBLOOD = srgb2lin(0x652929)           # oxblood accents: the value the Thorvald ship/frigate builders use (linear 0.130, 0.022, 0.022)
 BRONZE = srgb2lin(0xBF8A50)            # copper-bronze (gear emblem, trim): picked by eye, a yellower, lighter metal than the house copper
 CU_BRIGHT = srgb2lin(0xD8894A)         # bright copper trim (variant B): the house copper lifted
+STEEL = [0.42, 0.43, 0.45]             # brushed steel (v7.5): the ship's light values, picked by eye (#ACAEB2 in sRGB)
+GRIME = [0.020, 0.016, 0.011]          # grime low down (v7.5)
 GREY = srgb2lin(0x8E9196)              # grey accent lines on the face
 SPEC = {
     "hull_obj": os.path.join(PROJ, "03_blender", "hull", "body_hull.obj"),
@@ -80,6 +82,14 @@ SPEC = {
     "deck_h": 2.1, "badge": 0.95, "flank_sigil_h": 0.85,
     "oxblood_rough": 0.78, "oxblood_metal": 0.12,                 # oxblood stays a matte paint: no pink highlights
     "light_colour": "ember",           # ember (#E87024, v7.3) | blue
+    # v7.5 (owner 2026-12-03): components and material variety; every switch off = v7.4 (specs/v7_4.json)
+    "hover": True, "hover_z": 1.25, "hover_r": 1.05,             # suspensor: the pointed chin is cut here and replaced by a stacked drum with an ember ring
+    "steel": True,                     # brushed steel on the gun breeches, collars, light rims and the drum collars (the light values)
+    "muzzle_depth": 0.025,             # solid cannons: a shallow dark muzzle face (v7.4: 0.18 m open bore)
+    "crest_grilles": 2, "grille_len": 0.85, "grille_h": 0.26,     # dark vent grilles per side on the crest's side band (none on the top or the front)
+    "rear_grille": [1.1, 0.5, 5.35], "rear_lights": [[0.38, 4.05]], "rear_light_r": 0.16,   # stern: one grille (w, h, z), two small ember lights
+    "paint": True, "wear": 1.0, "grime": 0.4, "paint_hull_lift": 1.45, "plate_variation_v75": 0.12,                  # hand-painted layer on every material (baked into the albedo)
+    "seg_drum": 20, "seg_barrel": 16, "seg_light": 14, "outline_k": 16, "outline_kf": 4,   # fewer segments pay for the new parts (v7.4: 28/20/20/22/6)
     "gear_teeth": 10, "gear_r": 0.7,
     "emblem_h": 1.15, "emblem_raise": 0.015, "emblem_drop": 0.0,
     # cannons
@@ -274,6 +284,7 @@ bpy.ops.object.modifier_apply(modifier=pl.name)
 
 # ------------------------------------------------------------------ v7.3 armour bands: cut at each seam (and a lip just under it), flare each band
 # outwards towards its bottom edge so it laps over the band below; the lip faces are flagged so the plates keep them as seams
+HOVER = None
 if SPEC["front"] == "bands":
     bmb = bmesh.new(); bmb.from_mesh(hull.data)
     seams = SPEC["band_z"]; lip = SPEC["band_lip"]; f_ = SPEC["band_flare"]
@@ -351,6 +362,21 @@ if SPEC["front"] == "bands":
         zs_ = [l.vert.co.z for l in fc.loops]
         fc[liplay] = int(any(min(zs_) > zs - lip - 2e-3 and max(zs_) < zs + 2e-3 for zs in seams))
     print("bands:", len(seams), "seams, lip faces:", sum(fc[liplay] for fc in bmb.faces), flush=True)
+    if SPEC.get("hover"):                                     # v7.5: cut the pointed chin off; the suspensor drum stack goes underneath
+        hz = SPEC["hover_z"]
+        for v in bmb.verts:
+            if abs(v.co.z - hz) < 0.06:
+                v.co.z = hz
+        bmesh.ops.bisect_plane(bmb, geom=list(bmb.verts) + list(bmb.edges) + list(bmb.faces), plane_co=(0, 0, hz), plane_no=(0, 0, 1),
+                               dist=1e-4, clear_inner=True)
+        at_cut = lambda e: e.is_boundary and all(abs(v.co.z - hz) < 1e-3 for v in e.verts)   # only the cut's own ring (the hull has other open edges)
+        bnd = [e for e in bmb.edges if at_cut(e)]
+        bmesh.ops.remove_doubles(bmb, verts=list({v for e in bnd for v in e.verts}), dist=0.05)
+        bnd = [e for e in bmb.edges if at_cut(e)]; ring_ = list({v for e in bnd for v in e.verts})
+        cxh = sum(v.co.x for v in ring_) / len(ring_); cyh = sum(v.co.y for v in ring_) / len(ring_)
+        HOVER = (cxh, cyh, hz, max(math.hypot(v.co.x - cxh, v.co.y - cyh) for v in ring_))
+        bmesh.ops.holes_fill(bmb, edges=bnd, sides=0)
+        print("hover: chin cut at z", hz, "ring radius", round(HOVER[3], 2), flush=True)
     bmb.to_mesh(hull.data); bmb.free()
 
 # ------------------------------------------------------------------ plates: region growing by normal
@@ -467,7 +493,8 @@ for r in range(NR):                                          # crest side band: 
 if SPEC["crest_style"] == "copper":
     copper |= crest
 print("copper plates:", sorted(copper), "hits under the 8:", hitcount, flush=True)
-rng = random.Random(7); pval = [1.0 + rng.uniform(-1, 1) * SPEC["plate_variation"] for _ in range(NR)]
+rng = random.Random(7); _pv = SPEC["plate_variation_v75"] if SPEC.get("paint") else SPEC["plate_variation"]
+pval = [1.0 + rng.uniform(-1, 1) * _pv for _ in range(NR)]
 pa = me.color_attributes.new("plate", "FLOAT_COLOR", "FACE")
 for i in range(len(me.polygons)):
     r = pid.data[i].value; cu = 1.0 if r in copper else 0.0; ox = 0.0; v_ = pval[r]
@@ -486,7 +513,7 @@ att = nt.nodes.new("ShaderNodeAttribute"); att.attribute_name = "plate"; sep = n
 def ramp(lo, hi):
     m = nt.nodes.new("ShaderNodeMix"); m.data_type = "RGBA"; m.inputs["A"].default_value = lin4(lo); m.inputs["B"].default_value = lin4(hi)
     nt.links.new(gz.outputs[0], m.inputs["Factor"]); return m
-g_r = ramp(GUN_D, [c * SPEC["top_light"] for c in GUN]); c_r = ramp([c * 0.55 for c in COPPER], [min(1, c * 1.15) for c in COPPER])
+g_r = ramp([c * (1.15 if SPEC.get("paint") else 1.0) for c in GUN_D], [c * SPEC["top_light"] * (SPEC.get("paint_hull_lift", 1.0) if SPEC.get("paint") else 1.0) for c in GUN]); c_r = ramp([c * 0.55 for c in COPPER], [min(1, c * 1.15) for c in COPPER])
 mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; nt.links.new(sep.outputs["Green"], mix.inputs["Factor"])
 nt.links.new(g_r.outputs["Result"], mix.inputs["A"]); nt.links.new(c_r.outputs["Result"], mix.inputs["B"])
 o_r = ramp([c * 0.7 for c in OXBLOOD], [min(1, c * 1.25) for c in OXBLOOD])      # oxblood plates (dark crest)
@@ -517,6 +544,10 @@ M_EMBF = material("EmblemPaint", {"gunmetal": GUN_D, "oxblood": OXBLOOD, "bronze
 M_GREY = material("AccentGrey", GREY, metal=0.5, rough=0.45)
 M_OX = material("Oxblood", OXBLOOD, metal=SPEC["oxblood_metal"], rough=SPEC["oxblood_rough"])
 M_BORE = material("Bore", [0.004, 0.004, 0.004], metal=0.0, rough=0.8)
+M_STEEL = material("BrushedSteel", STEEL, metal=0.9, rough=0.32)
+M_MUZZLE = material("MuzzleFace", [0.012, 0.011, 0.010], metal=0.6, rough=0.5)
+M_RING = material("SuspensorRing", EMBER, metal=0.0, rough=0.3, emit=EMBER, strength=2.2)
+M_GRILLE = bpy.data.materials.new("VentGrille")
 M_GLASS = bpy.data.materials.new("PanelGlass")
 _ec = [min(1, c * 1.35) for c in BRONZE] if V71 else [min(1, c * 1.7) for c in COPPER]
 M_EMB = material("Emblem", _ec, metal=0.0, rough=0.3, emit=_ec, strength=3.0)
@@ -713,7 +744,7 @@ def cyl(bm, p0, axis, r0, r1, L, seg, cap=True):
 
 R, d = SPEC["c8_R"], SPEC["c8_R"] * SPEC["c8_spacing"] / 2
 zc, yc = SPEC["c8_z"], SPEC["c8_y"]
-outline = eight_outline(R, d, SPEC["fillet_r"])
+outline = eight_outline(R, d, SPEC["fillet_r"], k=SPEC["outline_k"], kf=SPEC["outline_kf"])
 # side plane: fit to hull hits over the outline area (right side, rays towards -x)
 sh = []
 for f_, u_ in outline + [(0, d), (0, -d), (0, 0)]:
@@ -754,27 +785,28 @@ bmesh.ops.bevel(bm8, geom=outer_top_edges, offset=0.04, segments=2, profile=0.5,
 # breech drums and barrels
 for cu in (d, -d):
     c0 = W8(0, cu, t8 - SPEC["c8_recess"])
-    r = cyl(bm8, c0, N8, R * SPEC["drum_r"], R * SPEC["drum_r"] * 0.94, SPEC["drum_h"], 28)
+    r = cyl(bm8, c0, N8, R * SPEC["drum_r"], R * SPEC["drum_r"] * 0.94, SPEC["drum_h"], SPEC["seg_drum"])
     for f in {f for v in r["verts"] for f in v.link_faces}:
-        f.material_index = 0
+        f.material_index = 4 if SPEC["steel"] else 0          # breech drum: brushed steel
     bc = c0 + N8 * (SPEC["drum_h"] * 0.55)                  # barrel axis height above the plate
     rb, Lb = SPEC["barrel_r"], SPEC["barrel_len"]
     cl = max(0.32, R * SPEC["drum_r"] + 0.08)                # collar reaches just out of the drum
-    parts_ = [cyl(bm8, bc, F8, rb * 1.2, rb * 1.2, cl, 20),                                  # collar at the drum
-              cyl(bm8, bc + F8 * cl, F8, rb, rb * 0.95, Lb - cl - SPEC["sleeve_len"], 20),   # tube
-              cyl(bm8, bc + F8 * (Lb - SPEC["sleeve_len"]), F8, rb * 1.18, rb * 1.12, SPEC["sleeve_len"], 20)]  # muzzle sleeve
-    for p_ in parts_:
+    sb = SPEC["seg_barrel"]
+    parts_ = [cyl(bm8, bc, F8, rb * 1.2, rb * 1.2, cl, sb),                                  # collar at the drum
+              cyl(bm8, bc + F8 * cl, F8, rb, rb * 0.95, Lb - cl - SPEC["sleeve_len"], sb),   # tube
+              cyl(bm8, bc + F8 * (Lb - SPEC["sleeve_len"]), F8, rb * 1.18, rb * 1.12, SPEC["sleeve_len"], sb)]  # muzzle sleeve
+    for k_, p_ in enumerate(parts_):
         for f in {f for v in p_["verts"] for f in v.link_faces}:
-            f.material_index = 0
+            f.material_index = 4 if (SPEC["steel"] and k_ == 0) else 0   # collar = breech: brushed steel
     # bore: the muzzle cap becomes a dark recess
     tipc = bc + F8 * Lb
     cap = min((f for v in parts_[2]["verts"] for f in v.link_faces if len(f.verts) > 4), key=lambda f: (f.calc_center_median() - tipc).length)
-    ib = bmesh.ops.inset_region(bm8, faces=[cap], thickness=rb * 0.35, depth=-0.18)
+    ib = bmesh.ops.inset_region(bm8, faces=[cap], thickness=rb * 0.35, depth=-SPEC["muzzle_depth"])   # v7.5: shallow = a solid cannon
     cap.material_index = 3
     for f in ib["faces"]:
         f.material_index = 3
 bm8.normal_update()
-eight = new_obj("Cannon8_R", bm8, [M_GUN, M_CU, M_OX if V71 else M_GUN_D, M_BORE]); smooth_by_angle(eight.data, 40)
+eight = new_obj("Cannon8_R", bm8, [M_GUN, M_CU, M_OX if V71 else M_GUN_D, M_MUZZLE if SPEC["muzzle_depth"] < 0.1 else M_BORE, M_STEEL]); smooth_by_angle(eight.data, 40)
 eight_l = mirror_obj(eight, "Cannon8_L")
 parts += [("Cannon8_R", "modelled", "-", "figure-8 housing (bronze rim, oxblood recess), 2 breech drums, 2 short barrels"),
           ("Cannon8_L", "modelled", "-", "mirror of Cannon8_R")]
@@ -791,11 +823,11 @@ for lx, lz in SPEC["lights"]:
             nn = -nn
         nn = (nn * 0.35 + Vector((0, -1, 0)) * 0.65).normalized()   # face forward mostly: one sideways chin facet turned a lens sideways (v7.4)
         rl = SPEC["light_r"]
-        rim = cyl(bml, p - nn * 0.12, nn, rl * 1.3, rl * 1.22, 0.2, 20)
-        lens = cyl(bml, p - nn * 0.05, nn, rl, rl * 0.8, 0.2, 20)
+        rim = cyl(bml, p - nn * 0.12, nn, rl * 1.3, rl * 1.22, 0.2, SPEC["seg_light"])
+        lens = cyl(bml, p - nn * 0.05, nn, rl, rl * 0.8, 0.2, SPEC["seg_light"])
         for f in {f for v in lens["verts"] for f in v.link_faces}:
             f.material_index = 1
-lights = new_obj("Lights", bml, [M_GUN, M_BLUE]); smooth_by_angle(lights.data, 40)
+lights = new_obj("Lights", bml, [M_STEEL if SPEC["steel"] else M_GUN, M_BLUE]); smooth_by_angle(lights.data, 40)
 parts.append(("Lights", "modelled", "-", f"round {SPEC['light_colour']} lenses in gunmetal rims (replace the Overlord light plates)"))
 parts.append(("Hull", "concept", "side + front silhouettes", f"{NR} plates, copper plates {sorted(copper)}, soft bevels on seams only"))
 
@@ -932,6 +964,196 @@ elif place == "flank":
     parts += [("FlankPlaques", "modelled", "-", "two small bright-copper plaques behind the figure-8s"),
               ("Emblem", "modelled", "-", "two small dark hammer sigils on the plaques")]
 print("emblem placement:", place, flush=True)
+
+
+# ------------------------------------------------------------------ v7.5 components: a few big parts, each in one material
+# suspensor (hover unit): a short wide drum stack under the cut chin, with a softly glowing ember ring
+if HOVER:
+    cxh, cyh, hz, rr_ = HOVER; Rh = SPEC["hover_r"]; seg = SPEC["seg_drum"] + 4; up = Vector((0, 0, 1))
+    stack = [  # (height, r_top, r_bottom, material index)  top to bottom; the first drum starts inside the hull
+        (0.40, Rh * 0.94, Rh, 0),                       # upper drum, gunmetal (a plain round drum: the chin is a long wedge, so it is not sized from it)
+        (0.10, Rh * 1.06, Rh * 1.06, 1),                # steel collar
+        (0.12, Rh * 1.08, Rh * 1.08, 2),                # ember suspensor ring (emissive)
+        (0.10, Rh * 1.06, Rh * 1.06, 1),                # steel collar
+        (0.30, Rh * 0.92, Rh * 0.86, 3),                # lower drum, dark gunmetal
+        (0.10, Rh * 0.58, Rh * 0.52, 1)]                # steel foot cap
+    bmh_ = bmesh.new(); z_ = hz + 0.15
+    for hgt, r0_, r1_, mi in stack:
+        # cyl grows along +axis from p0: build downwards by starting at the bottom and pointing up
+        res_ = cyl(bmh_, Vector((cxh, cyh, z_ - hgt)), up, r1_, r0_, hgt, seg)
+        for f in {f for v in res_["verts"] for f in v.link_faces}:
+            f.material_index = mi
+        z_ -= hgt
+    hov = new_obj("Suspensor", bmh_, [M_GUN, M_STEEL if SPEC["steel"] else M_GUN, M_RING, M_GUN_D]); smooth_by_angle(hov.data, 40)
+    parts.append(("Suspensor", "modelled", "-", "hover unit: stacked drums (gunmetal, steel collars, dark lower drum, steel foot) with an ember ring"))
+
+
+def grille_obj(name, O, N, U, Rt, w, h):
+    """a dark vent plate, slightly proud, slats painted (attribute 'gril' = position along its length in slat pitches)"""
+    lo, hi = hull_range(O, N, U, Rt, w / 2, h / 2, n=7)
+    bmg_ = bmesh.new(); solid(bmg_, octagon(w, h, 0.03), O, N, U, Rt, hi + 0.02, lo - 0.03)
+    g_ = new_obj(name, bmg_, [M_GRILLE]); smooth_by_angle(g_.data, 30)
+    at_ = g_.data.color_attributes.new("gril", "FLOAT_COLOR", "POINT")
+    for i, v in enumerate(g_.data.vertices):
+        q = v.co - O; at_.data[i].color = (q.dot(Rt) / 0.085, q.dot(U) / h + 0.5, 0.0, 1.0)
+    return g_
+
+
+gnt_ = M_GRILLE.node_tree; gb_ = gnt_.nodes["Principled BSDF"]
+ga_ = gnt_.nodes.new("ShaderNodeAttribute"); ga_.attribute_name = "gril"; gs_ = gnt_.nodes.new("ShaderNodeSeparateColor")
+gnt_.links.new(ga_.outputs["Color"], gs_.inputs[0])
+gf_ = gnt_.nodes.new("ShaderNodeMath"); gf_.operation = "FRACT"; gnt_.links.new(gs_.outputs["Red"], gf_.inputs[0])
+gt_ = gnt_.nodes.new("ShaderNodeMath"); gt_.operation = "GREATER_THAN"; gt_.inputs[1].default_value = 0.5; gnt_.links.new(gf_.outputs[0], gt_.inputs[0])
+gm_ = gnt_.nodes.new("ShaderNodeMix"); gm_.data_type = "RGBA"; gnt_.links.new(gt_.outputs[0], gm_.inputs["Factor"])
+gm_.inputs["A"].default_value = (0.006, 0.006, 0.006, 1); gm_.inputs["B"].default_value = (0.05, 0.048, 0.045, 1)   # slot / slat
+gnt_.links.new(gm_.outputs["Result"], gb_.inputs["Base Color"]); gb_.inputs["Metallic"].default_value = 0.5; gb_.inputs["Roughness"].default_value = 0.55
+ngr = 0
+if SPEC.get("crest_grilles"):                                 # crest side band only: a row per side, none on the top or the front
+    bfaces = [p_ for p_ in hme.polygons if hpid.data[p_.index].value in band]
+    yr_ = []
+    for sx in (1, -1):                                        # the y range both sides share, so the grilles mirror
+        sv = [p_ for p_ in bfaces if p_.normal.x * sx > 0.55 and abs(p_.normal.y) < 0.4 and abs(p_.normal.z) < 0.3]
+        if sv:
+            ys_ = [hme.vertices[i].co.y for p_ in sv for i in p_.vertices]; yr_.append((min(ys_), max(ys_)))
+    Y0, Y1 = (max(r[0] for r in yr_) + 0.45, min(r[1] for r in yr_) - 0.45) if yr_ else (0.0, 0.0)
+    for sx in (1, -1):
+        sf = [p_ for p_ in bfaces if p_.normal.x * sx > 0.55 and abs(p_.normal.z) < 0.35]   # near-vertical side faces (not the crest's underside)
+        if not sf:
+            continue
+        zc_ = sum(p_.center.z * p_.area for p_ in sf) / sum(p_.area for p_ in sf)
+        y0, y1 = Y0, Y1
+        n_ = SPEC["crest_grilles"]; L_ = SPEC["grille_len"]
+        for k in range(n_):
+            yk = y0 + (y1 - y0) * (k + 0.5) / n_
+            h_ = (None,)
+            for zt_ in np.linspace(9.6, 7.4, 23):                 # highest spot where the surface is near-vertical and faces outwards
+                hh_ = bvh.ray_cast(Vector((9 * sx, yk, float(zt_))), Vector((-sx, 0, 0)))
+                if hh_[0] is not None and abs(hh_[1].z) < 0.3 and abs(hh_[1].y) < 0.4 and hh_[1].x * sx > 0.6 and hpid.data[hh_[2]].value in band:
+                    h_ = hh_; break
+            if h_[0] is None:
+                print("crest grille", sx, k, "skipped: no near-vertical band surface", flush=True); continue
+            Nn = h_[1] if h_[1].x * sx > 0 else -h_[1]                       # lie on the band's own slope (standing them up made them stick out)
+            N, U, Rt = frame_of(Nn, Vector((0, 0, 1)))
+            grille_obj(f"CrestGrille_{'R' if sx > 0 else 'L'}{k}", h_[0], N, U, Rt, L_, SPEC["grille_h"]); ngr += 1
+            print("crest grille", sx, k, "at", [round(c, 2) for c in h_[0]], "normal", [round(c, 2) for c in N],
+                  "band z", round(min(p_.center.z for p_ in sf), 2), "-", round(max(p_.center.z for p_ in sf), 2), flush=True)
+if SPEC.get("rear_grille"):                                   # the stern: one grille and two small ember lights
+    w_, hh_, zr = SPEC["rear_grille"]
+    h_ = bvh.ray_cast(Vector((0, 20, zr)), Vector((0, -1, 0)))
+    if h_[0] is not None:
+        Nn = h_[1] if h_[1].y > 0 else -h_[1]; Nn = (Nn * 0.3 + Vector((0, 1, 0)) * 0.7).normalized()
+        N, U, Rt = frame_of(Nn, Vector((0, 0, 1)))
+        grille_obj("RearGrille", h_[0], N, U, Rt, w_, hh_); ngr += 1
+    bmr = bmesh.new()
+    for lx, lz in SPEC.get("rear_lights", []):
+        for side in (1, -1):
+            h_ = bvh.ray_cast(Vector((side * lx, 20, lz)), Vector((0, -1, 0)))
+            if h_[0] is None:
+                continue
+            nn = h_[1] if h_[1].y > 0 else -h_[1]; nn = (nn * 0.35 + Vector((0, 1, 0)) * 0.65).normalized(); rl = SPEC["rear_light_r"]
+            cyl(bmr, h_[0] - nn * 0.1, nn, rl * 1.3, rl * 1.22, 0.16, SPEC["seg_light"])
+            le_ = cyl(bmr, h_[0] - nn * 0.04, nn, rl, rl * 0.8, 0.16, SPEC["seg_light"])
+            for f in {f for v in le_["verts"] for f in v.link_faces}:
+                f.material_index = 1
+    if len(bmr.verts):
+        rlo = new_obj("RearLights", bmr, [M_STEEL if SPEC["steel"] else M_GUN, M_BLUE]); smooth_by_angle(rlo.data, 40)
+        parts.append(("RearLights", "modelled", "-", "two small ember lights on the stern"))
+    else:
+        bmr.free()
+if ngr:
+    parts.append(("Grilles", "modelled", "-", f"{ngr} dark vent grilles (crest sides, stern); slats painted, not modelled"))
+print("v7.5 components: hover", bool(HOVER), "grilles", ngr, flush=True)
+
+
+# ------------------------------------------------------------------ v7.5 hand-painted layer on every non-glowing material (baked into the albedo)
+def paint(m):
+    nt_ = m.node_tree; b_ = next(n for n in nt_.nodes if n.type == "BSDF_PRINCIPLED")
+    if b_.inputs["Emission Strength"].default_value > 0 or any(l.to_socket == b_.inputs["Emission Strength"] for l in nt_.links):
+        return False
+    lk = next((l for l in nt_.links if l.to_socket == b_.inputs["Base Color"]), None)
+    if lk:
+        src = lk.from_socket; nt_.links.remove(lk)
+    else:
+        rgb = nt_.nodes.new("ShaderNodeRGB"); rgb.outputs[0].default_value = tuple(b_.inputs["Base Color"].default_value); src = rgb.outputs[0]
+    N_ = lambda t: nt_.nodes.new(t)
+    def mr(sock, a, b, c, d, clamp=True):
+        n = N_("ShaderNodeMapRange"); n.clamp = clamp; nt_.links.new(sock, n.inputs["Value"])
+        n.inputs["From Min"].default_value, n.inputs["From Max"].default_value, n.inputs["To Min"].default_value, n.inputs["To Max"].default_value = a, b, c, d
+        return n.outputs[0]
+    def math_(op, a, b):
+        n = N_("ShaderNodeMath"); n.operation = op; n.use_clamp = op in ("MULTIPLY", "ADD")
+        for i, x in enumerate((a, b)):
+            if isinstance(x, (int, float)):
+                n.inputs[i].default_value = x
+            else:
+                nt_.links.new(x, n.inputs[i])
+        return n.outputs[0]
+    def noise(scale, detail=3.0):
+        tc = N_("ShaderNodeTexCoord"); n = N_("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = scale; n.inputs["Detail"].default_value = detail
+        nt_.links.new(tc.outputs["Object"], n.inputs["Vector"]); return n.outputs["Fac"]
+    def mix(fac, a, b, mode="MIX"):
+        n = N_("ShaderNodeMix"); n.data_type = "RGBA"; n.blend_type = mode; n.clamp_result = True
+        if isinstance(fac, (int, float)):
+            n.inputs["Factor"].default_value = fac
+        else:
+            nt_.links.new(fac, n.inputs["Factor"])
+        for sock, x in ((n.inputs["A"], a), (n.inputs["B"], b)):
+            if isinstance(x, tuple):
+                sock.default_value = x
+            else:
+                nt_.links.new(x, sock)
+        return n.outputs["Result"]
+    geo = N_("ShaderNodeNewGeometry"); px = N_("ShaderNodeSeparateXYZ"); nt_.links.new(geo.outputs["Position"], px.inputs[0])
+    nx = N_("ShaderNodeSeparateXYZ"); nt_.links.new(geo.outputs["Normal"], nx.inputs[0])
+    # 1. lighter top, darker underside (height and facing), plus a soft painted mottle
+    light = math_("MULTIPLY", mr(px.outputs["Z"], 0.5, HH * 1.0, 0.72, 1.15, True), mr(nx.outputs["Z"], -1.0, 1.0, 0.78, 1.12))
+    light = math_("MULTIPLY", light, mr(noise(0.9), 0.3, 0.7, 0.84, 1.14))            # broad painted mottle
+    light = math_("MULTIPLY", light, mr(noise(3.5, 5.0), 0.35, 0.65, 0.92, 1.07))      # and a finer one
+    lv = N_("ShaderNodeCombineColor")
+    for c in ("Red", "Green", "Blue"):
+        nt_.links.new(light, lv.inputs[c])
+    col = mix(1.0, src, lv.outputs[0], "MULTIPLY")
+    # 2. edges: a bevel-normal probe finds plate edges and band lips; AO splits them into convex (worn, lighter) and concave (seam, darker)
+    bev = N_("ShaderNodeBevel"); bev.samples = 8; bev.inputs["Radius"].default_value = 0.1
+    dp = N_("ShaderNodeVectorMath"); dp.operation = "DOT_PRODUCT"; nt_.links.new(bev.outputs["Normal"], dp.inputs[0]); nt_.links.new(geo.outputs["Normal"], dp.inputs[1])
+    edge = mr(dp.outputs["Value"], 0.995, 0.9, 0.0, 1.0)
+    ao = N_("ShaderNodeAmbientOcclusion"); ao.samples = 16; ao.inputs["Distance"].default_value = 0.6
+    convex = math_("MULTIPLY", edge, mr(ao.outputs["AO"], 0.7, 0.95, 0.0, 1.0))
+    wear = math_("MULTIPLY", convex, mr(noise(7.0, 4.0), 0.3, 0.6, 0.35, 1.0))
+    col = mix(math_("MULTIPLY", wear, SPEC["wear"]), col, (0.42, 0.40, 0.37, 1.0), "SCREEN")
+    seam = math_("MULTIPLY", edge, mr(ao.outputs["AO"], 0.8, 0.45, 0.0, 1.0))
+    col = mix(math_("MULTIPLY", seam, 0.65), col, (0.3, 0.28, 0.27, 1.0), "MULTIPLY")
+    # 3. a little grime low down and in crevices
+    low = mr(px.outputs["Z"], 0.3, 4.2, 1.0, 0.0)
+    g = math_("ADD", math_("MULTIPLY", math_("MULTIPLY", low, mr(noise(2.2, 4.0), 0.4, 0.7, 0.0, 1.0)), SPEC["grime"]),
+              mr(ao.outputs["AO"], 0.75, 0.3, 0.0, 0.25))
+    col = mix(g, col, tuple(GRIME) + (1.0,))
+    nt_.links.new(col, b_.inputs["Base Color"])
+    return True
+
+
+HH = max((o.matrix_world @ v.co).z for o in bpy.data.objects if o.type == "MESH" for v in o.data.vertices)
+if SPEC.get("paint"):
+    # brushed steel: fine streaks along the object's z (painted, not modelled), before the shared layer
+    snt = M_STEEL.node_tree; sb_ = snt.nodes["Principled BSDF"]
+    stc = snt.nodes.new("ShaderNodeTexCoord"); smp = snt.nodes.new("ShaderNodeMapping"); smp.inputs["Scale"].default_value = (40.0, 40.0, 1.5)
+    snt.links.new(stc.outputs["Object"], smp.inputs["Vector"]); snz = snt.nodes.new("ShaderNodeTexNoise"); snz.inputs["Scale"].default_value = 3.0
+    snt.links.new(smp.outputs["Vector"], snz.inputs["Vector"])
+    smr = snt.nodes.new("ShaderNodeMapRange"); smr.inputs["From Min"].default_value = 0.3; smr.inputs["From Max"].default_value = 0.7
+    smr.inputs["To Min"].default_value = 0.85; smr.inputs["To Max"].default_value = 1.12; snt.links.new(snz.outputs["Fac"], smr.inputs["Value"])
+    scc = snt.nodes.new("ShaderNodeCombineColor")
+    for c in ("Red", "Green", "Blue"):
+        snt.links.new(smr.outputs[0], scc.inputs[c])
+    smx = snt.nodes.new("ShaderNodeMix"); smx.data_type = "RGBA"; smx.blend_type = "MULTIPLY"; smx.inputs["Factor"].default_value = 1.0
+    smx.inputs["A"].default_value = tuple(STEEL) + (1.0,); snt.links.new(scc.outputs[0], smx.inputs["B"]); snt.links.new(smx.outputs["Result"], sb_.inputs["Base Color"])
+    done_ = set()
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        for m in o.data.materials:
+            if m and m.name not in done_:
+                done_.add(m.name); paint(m)
+    print("painted materials:", sorted(m for m in done_ if bpy.data.materials[m].node_tree.nodes.get("Bevel")), flush=True)
 
 # ------------------------------------------------------------------ ground, report
 objs = [o for o in bpy.data.objects if o.type == "MESH"]

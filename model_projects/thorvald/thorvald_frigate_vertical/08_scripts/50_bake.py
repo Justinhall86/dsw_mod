@@ -136,7 +136,9 @@ def gloss(nt, b, src, inp):
 
 
 albedo = new_img("Thorvald_FrigateV_Albedo")
+sc.cycles.samples = 128                               # v7.5: the painted layer (AO and bevel probes) needs more samples than a flat colour
 emit_bake(albedo, "Base Color")
+sc.cycles.samples = 32
 metal = new_img("bake_metal", noncolor=True); emit_bake(metal, "Metallic", as_value)
 gl = new_img("bake_gloss", noncolor=True); emit_bake(gl, "Roughness", gloss)
 emis = new_img("bake_emis", noncolor=True); emit_bake(emis, "Emission Strength", emission_mask)

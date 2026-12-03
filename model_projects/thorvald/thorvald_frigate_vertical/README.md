@@ -1,4 +1,4 @@
-# Thorvald frigate, vertical concept: model v7.4 (dark crest, flat armour bands, copper sigil inlaid in the crest, 2026-12-03)
+# Thorvald frigate, vertical concept: model v7.5 (components and material variety: suspensor, vents, brushed steel, painted texture, 2026-12-03)
 
 A tall, upright frigate built from the owner's vertical concept (`01_input/concept_vertical_clean.png`, the five-view sheet
 with antennas, domes and hatches removed) and parts of the vanilla frigates. **Not rigged, not exported to HMD, nothing
@@ -12,17 +12,32 @@ installed**; no game or mod data was changed. Status: designed / built / not tes
 | FBX (static, unrigged; textures copied to `Thorvald_FrigateV.fbm/`) | `05_fbx_export/Thorvald_FrigateV.fbx` |
 | Textures, 1024 px, vanilla layout | `04_textures/Thorvald_FrigateV_Albedo.png`, `_MetallicGlossAOEmiss.png` (R metal, G gloss, B AO, A emissive), `_Normal.png` |
 | Live-material builds (before baking) | `03_blender/v7_3/*/frigate_v7_3_*.blend` (current), `frigate_v7_2.blend` (v7.2 A), `frigate_v7_1.blend` and `frigate_v7.blend` (v7.0, `--` `08_scripts/specs/v7_0.json`), built by `42_build_v7.py`; `frigate_v1..v6.blend` (built by `40_build.py`) (+ `.json` with sizes and the parts list) |
-| Main version | **v7.4**: build `03_blender/frigate_v7_4.blend` (spec `08_scripts/specs/v7_4.json` = the SPEC defaults); baked `03_blender/Thorvald_FrigateV_baked.blend`, `04_textures/`, `05_fbx_export/` |
+| Main version | **v7.5**: build `03_blender/frigate_v7_5.blend` (spec `08_scripts/specs/v7_5.json` = the SPEC defaults; `v7_4.json` switches the v7.5 parts off); baked `03_blender/Thorvald_FrigateV_baked.blend`, `04_textures/`, `05_fbx_export/` |
 | v7.3 emblem options (archived) | `_archive/v7_3_options/{a_top,b_badge,c_flank,d_none}/` (build, baked blend, `textures/`, `fbx/`) |
 | Game plan (rig 15) | `RIG15_PLAN.md`: steps, data.cdb changes and switching back. Report only, nothing done |
-| Older baked sets (archived) | `_archive/v6_baked/`, `_archive/v7_0_baked/`, `_archive/v7_1_baked/`, `_archive/v7_2_A_baked/`, `_archive/v7_2_B_dark_crest/` (blend, textures, FBX) |
-| Sheets (current, v7.4) | `02_progress_photos/36_sheets_v7_4/` (01-05 as before, `07_side.png`); previews `26_v7_4/` (shading check `26_v7_4/diag/`, outline vs v7.3 `26_v7_4/silhouette_v7_3_vs_v7_4.png`). v7.3 sheets (options a-d) | `02_progress_photos/35_sheets_v7_3/` (01-05 as before for option a; `03` has all four; `06_options_tq_front.png` = each option's 3/4 front); previews per option in `25_v7_3/<option>/` (`c_flank/c_side_front_rear.png` shows where c's plaques are). v7.2 sheets: `34_sheets_v7_2/`; v7.2 previews `24_v7_2/baked_A`, `baked_B`, sigil check `24_v7_2/sigil_redraw.png`. v7.1 sheets: `33_sheets_v7_1/` (same files); v7.1 baked previews, `palette_v7_1.png`, `closeup_emblem_guns.png` in `23_baked_v7_1/`. v7.0 sheets: `32_sheets_v7/`; v7 baked previews and `copper_variants.jpg` in `22_baked_v7/`; shading check in `16_v7_diag/`. v6 sheets: `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
+| Older baked sets (archived) | `_archive/v6_baked/`, `_archive/v7_0_baked/`, `_archive/v7_1_baked/`, `_archive/v7_2_A_baked/`, `_archive/v7_2_B_dark_crest/`, `_archive/v7_4_baked/` (blend, textures, FBX) |
+| Sheets (current, v7.5) | `02_progress_photos/37_sheets_v7_5/` (01-05 as before, `07_side.png`, `08_closeup_vs_vanilla.png` next to the Wraith and Overlord); previews `27_v7_5/`. v7.4 sheets: `36_sheets_v7_4/` (01-05 as before, `07_side.png`); previews `26_v7_4/` (shading check `26_v7_4/diag/`, outline vs v7.3 `26_v7_4/silhouette_v7_3_vs_v7_4.png`). v7.3 sheets (options a-d) | `02_progress_photos/35_sheets_v7_3/` (01-05 as before for option a; `03` has all four; `06_options_tq_front.png` = each option's 3/4 front); previews per option in `25_v7_3/<option>/` (`c_flank/c_side_front_rear.png` shows where c's plaques are). v7.2 sheets: `34_sheets_v7_2/`; v7.2 previews `24_v7_2/baked_A`, `baked_B`, sigil check `24_v7_2/sigil_redraw.png`. v7.1 sheets: `33_sheets_v7_1/` (same files); v7.1 baked previews, `palette_v7_1.png`, `closeup_emblem_guns.png` in `23_baked_v7_1/`. v7.0 sheets: `32_sheets_v7/`; v7 baked previews and `copper_variants.jpg` in `22_baked_v7/`; shading check in `16_v7_diag/`. v6 sheets: `02_progress_photos/31_sheets_v6/`: `01_LINEUP_silhouette.png`, `02_LINEUP_grey.png`, `03_LINEUP_ingame_camera.png`, `04_tq_front_back.png`, `05_vs_concept.jpg` |
 | Iterations | `02_progress_photos/10_v1` … `15_v6`, `20_baked` (v5), `21_baked_v6`; v5 sheets in `30_sheets/` (each has `vs_concept.jpg`) |
 | Donor survey | `02_progress_photos/00_donor_survey/` (island maps, UV-over-albedo sheets, `parts_sheet.png` = every usable part, textured) |
 
-Size 4.95 × 6.47 × 10.11 m (W × L × H; v7.3: 5.20 × 6.47 × 10.67, the crest facet cut takes 0.56 m off the top; v7.2: 5.45 × 6.57 × 10.66) at in-game size; about 5,750 triangles (v7.3: 3,482-3,930 because its seam bevels had collapsed; v7.2: 5,460; v7.1: 5,746; v7.0: 5,257); 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
+Size 4.96 × 6.47 × 9.84 m (W × L × H; the suspensor replaces the pointed chin, 0.27 m shorter; v7.4: 4.95 × 6.47 × 10.11; v7.3: 5.20 × 6.47 × 10.67, the crest facet cut takes 0.56 m off the top; v7.2: 5.45 × 6.57 × 10.66) at in-game size; about 5,740 triangles (v7.4: 5,751; v7.3: 3,482-3,930 because its seam bevels had collapsed; v7.2: 5,460; v7.1: 5,746; v7.0: 5,257); 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
 the height difference is v6's chin cone, removed in v7; the hull itself is unchanged in outline.)
 For comparison: Monument 7.4 × 9.7 × 11.0 m, Folder Relay 6.3 × 6.3 × 10.8 m.
+
+## v7.5 (2026-12-03; components and material variety, after the Wraith and Overlord)
+
+Kept: shape, size and proportions, the oxblood crest with the copper band, the flush copper sigil on top, the plain banded front, the
+twin-barrel guns in their figure-8 housings, the ember lights. The crest top stays oxblood (no copper there).
+
+| Component | Material | Detail |
+|---|---|---|
+| Suspensor (hover unit) | gunmetal drum, brushed-steel collars and foot, dark lower drum, **ember ring** (#E87024, glowing) | replaces the pointed chin: the chin is cut at z 1.25 m and capped; a short wide drum stack (radius 1.05 m, 1.1 m tall) sits underneath. SPEC `hover`, `hover_z`, `hover_r` |
+| Crest vents | dark grille (slats painted, not modelled) | two per side on the near-vertical part of the crest's side band, mirrored; none on the top or the front. SPEC `crest_grilles`, `grille_len`, `grille_h` |
+| Stern | dark grille + two small ember lights | on the rear of the hull, band 2 and band 3. SPEC `rear_grille`, `rear_lights` |
+| Brushed steel (#ACAEB2, picked) | the light values | gun breeches (drums and collars), light rims, suspensor collars and foot; streaks painted. SPEC `steel` |
+| Solid cannons | | the muzzles are a shallow dark face (2.5 cm), no open bore. SPEC `muzzle_depth` |
+| Hand-painted layer | every non-glowing material, baked into the albedo | lighter top fading to a darker underside (height and facing), a soft mottle, worn highlights on convex plate edges and band lips (a bevel-normal probe split by AO), faint darker seams in concave edges, a little grime low down and in crevices; the hull's gunmetal top is 1.45× lighter and plates vary ±12 % so the layer has room to show. SPEC `paint`, `wear`, `grime`, `paint_hull_lift`, `plate_variation_v75`; the bake now uses 128 samples for the albedo |
+| Budget | | 5,741 tris (v7.4: 5,751): fewer segments on the drums, barrels, lights and figure-8 outline pay for the new parts |
 
 ## v7.4 (2026-12-03; owner's notes on v7.3: B crest, banded front and ember lights kept)
 
@@ -149,6 +164,7 @@ sheared back 0.7 m and up 0.2 m. Side backplates (Overlord #11) behind the housi
 - **By-eye colours (v7.1):** copper-bronze #BF8A50 is my pick; ember #E87024 and oxblood #652929 reuse existing Thorvald values. Each is one constant at the top of `42_build_v7.py`.
 - **Kitbash vs modelled:** v7 has no vanilla parts left. If you want vanilla texture detail back, the next step would be vanilla
   greebles (vents, hatches) on the plain lower hull, not the old housings.
+- **How far to push the painted texture:** v7.5's layer is procedural (wear, seams, mottle, grime). It reads at the closest zoom but is plainer than the vanilla frigates' hand-painted panels and decals; a real hand-paint pass over the baked albedo (panel shapes, scratches, a few markings) is the next step if you want that level.
 - **Crest height vs flush sigil:** the clean facet costs 0.56 m of crest height. `inlay_level_pct` 45 keeps 0.15 m of it but the sigil then sits proud at one corner.
 - **Emblem colour on the plate:** dark gunmetal; `emblem_colour` oxblood or bronze are one switch away.
 
