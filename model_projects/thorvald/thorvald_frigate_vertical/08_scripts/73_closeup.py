@@ -3,6 +3,7 @@ turned 35 deg), magnified so the painted and modelled detail can be compared. Sa
 (gallery/vehicles/frigate_lead/scripts/10_render.py, ships.py); vanilla ships at their data.cdb scale.
 
     FRIG_WORK=<scratch with fbx/> <bpy python> 73_closeup.py -- <our baked.blend> <out dir> [label] [--ships Wraith,Overlord] [--native <lineup dir>]
+        [--more KEY=label=path.blend]...   (more of our builds; KEY = its key in the lineup renders, e.g. TV2, for the real-size tile)
 
 Writes <out dir>/closeup_<key>.png (each ship alone, 900 x 900, same magnification for all) and 08_closeup_vs_vanilla.png
 (the sheet; with --native, the lineup's real-size closest-zoom tiles go underneath).
@@ -17,6 +18,7 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 BLEND, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1]); LABEL = argv[2] if len(argv) > 2 and not argv[2].startswith("--") else "Thorvald"
 SHIPS = argv[argv.index("--ships") + 1].split(",") if "--ships" in argv else ["Wraith", "Overlord"]
 NATIVE = argv[argv.index("--native") + 1] if "--native" in argv else None
+MORE = [argv[i + 1].split("=", 2) for i, a in enumerate(argv) if a == "--more"]
 os.makedirs(OUT, exist_ok=True)
 import bpy
 from mathutils import Matrix, Vector
@@ -46,8 +48,8 @@ def place(objs):
         o.data.transform(M)
 
 
-def load_ours():
-    with bpy.data.libraries.load(BLEND, link=False) as (src, dst):
+def load_ours(path=None):
+    with bpy.data.libraries.load(path or BLEND, link=False) as (src, dst):
         dst.objects = list(src.objects)
     objs = []
     for o in dst.objects:
@@ -75,6 +77,8 @@ for key in SHIPS:
         o.data.transform(Matrix.Scale(s["cdb_scale"], 4))
     shot(key, objs); done.append((key, s["name"] + " (" + s["faction"] + ")"))
 SH.reset(); shot("TV", load_ours()); done.append(("TV", LABEL))
+for key, lab, path in MORE:
+    SH.reset(); shot(key, load_ours(os.path.abspath(path))); done.append((key, lab))
 
 from PIL import Image, ImageDraw, ImageFont
 F = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"; FB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -91,9 +95,9 @@ d.text((20, 12), "Close-up at the closest game camera: Thorvald next to vanilla"
 d.text((20, 58), f"Camera pitch {PITCH}°, {DIST:.0f} m away, ship turned 35°, magnified to {SPAN:.0f} m across {RES} px (the same for every ship). Shipped textures (vanilla), baked set (ours).",
        font=ImageFont.truetype(F, 18), fill=(100, 100, 108))
 for i, ((k, lab), im) in enumerate(zip(done, ims)):
-    x = i * (RES + gap); S.paste(im, (x, T)); d.text((x + 14, T + 10), lab, font=ImageFont.truetype(FB, 24), fill=(176, 84, 30) if k == "TV" else (25, 25, 28))
+    x = i * (RES + gap); S.paste(im, (x, T)); d.text((x + 14, T + 10), lab, font=ImageFont.truetype(FB, 24), fill=(176, 84, 30) if k.startswith("TV") else (25, 25, 28))
     if NATIVE and nat[i]:
         y = T + RES + 12; d.text((x + 14, y), "real size at the closest zoom:", font=ImageFont.truetype(F, 16), fill=(100, 100, 108)); S.paste(nat[i], (x + 14, y + 26))
-if S.width > 2700:
-    S = S.resize((2700, int(S.height * 2700 / S.width)))
+if S.width > 3600:
+    S = S.resize((3600, int(S.height * 3600 / S.width)))
 S.save(os.path.join(OUT, "08_closeup_vs_vanilla.png"), optimize=True); print("CLOSEUP_OK", OUT)

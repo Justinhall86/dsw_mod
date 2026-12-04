@@ -74,6 +74,8 @@ SPEC = {
     # v7.3 (owner 2026-12-03): no face panel; stacked horizontal armour bands down the body, each flaring out to a lip over the next
     "front": "panels",                 # panels (v7.6: smooth faceted body, painted seams, steel tiles) | bands (v7.3-v7.5) | panel (v7.0-v7.2 framed panel)
     "panel_seams_z": [6.0, 4.0], "seam_w": 0.035,
+    "lower": "drum",                   # v7.7 lower-body variants: drum (v7.6: narrow chin + drum) | short (A) | block (B) | pods (C); A-C cut the hull at hover_z
+    "short_r": 1.7, "block_h": 1.8, "pod_size": [1.25, 1.45, 2.0], "pod_raise": 0.55,
     "panel_plate_deg": 22, "panel_plate_min_area": 1.0, "panel_plate_flatten": 0.5,   # panels mode: fewer, larger plates (the decimated body is many thin horizontal facets)          # painted horizontal seams (fine, recessed look) dividing the body into a few panels
     "steel_tiles": [["front", -0.5, 3.6, 0.38, 0.28], ["front", 0.0, 3.6, 0.38, 0.28], ["front", 0.5, 3.6, 0.38, 0.28],
                     ["side", 0.15, 2.75, 0.55, 0.36]],    # [where, x (front) or y (side), z, w, h]: brushed-steel inset tiles; "side" = both flanks
@@ -378,7 +380,8 @@ if SPEC["front"] in ("bands", "panels"):                      # v7.6 panels: the
         bmesh.ops.remove_doubles(bmb, verts=list({v for e in bnd for v in e.verts}), dist=0.05)
         bnd = [e for e in bmb.edges if at_cut(e)]; ring_ = list({v for e in bnd for v in e.verts})
         cxh = sum(v.co.x for v in ring_) / len(ring_); cyh = sum(v.co.y for v in ring_) / len(ring_)
-        HOVER = (cxh, cyh, hz, max(math.hypot(v.co.x - cxh, v.co.y - cyh) for v in ring_))
+        HOVER = (cxh, cyh, hz, max(math.hypot(v.co.x - cxh, v.co.y - cyh) for v in ring_),
+                 max(abs(v.co.x - cxh) for v in ring_), max(abs(v.co.y - cyh) for v in ring_))
         bmesh.ops.holes_fill(bmb, edges=bnd, sides=0)
         print("hover: chin cut at z", hz, "ring radius", round(HOVER[3], 2), flush=True)
     bmb.to_mesh(hull.data); bmb.free()
@@ -1015,15 +1018,51 @@ print("emblem placement:", place, flush=True)
 
 # ------------------------------------------------------------------ v7.5 components: a few big parts, each in one material
 # suspensor (hover unit): a short wide drum stack under the cut chin, with a softly glowing ember ring
-if HOVER:
-    cxh, cyh, hz, rr_ = HOVER; Rh = SPEC["hover_r"]; seg = SPEC["seg_drum"] + 4; up = Vector((0, 0, 1))
-    stack = [  # (height, r_top, r_bottom, material index)  top to bottom; the first drum starts inside the hull
-        (0.40, Rh * 0.94, Rh, 0),                       # upper drum, gunmetal (a plain round drum: the chin is a long wedge, so it is not sized from it)
-        (0.10, Rh * 1.06, Rh * 1.06, 1),                # steel collar
-        (0.12, Rh * 1.08, Rh * 1.08, 2),                # ember suspensor ring (emissive)
-        (0.10, Rh * 1.06, Rh * 1.06, 1),                # steel collar
-        (0.30, Rh * 0.92, Rh * 0.86, 3),                # lower drum, dark gunmetal
-        (0.10, Rh * 0.58, Rh * 0.52, 1)]                # steel foot cap
+bml2 = bmesh.new()                                         # v7.7: front ember lights carried by the lower component (A-C: the chin is gone)
+
+
+def add_light(bm_, p, n, r):
+    """an ember lens in a steel rim, facing n (material 0 rim, 1 lens)"""
+    cyl(bm_, p - n * 0.1, n, r * 1.3, r * 1.22, 0.16, SPEC["seg_light"])
+    le_ = cyl(bm_, p - n * 0.04, n, r, r * 0.8, 0.16, SPEC["seg_light"])
+    for f in {f for v in le_["verts"] for f in v.link_faces}:
+        f.material_index = 1
+
+
+def oct_prism(bm_, cx, cy, z0, z1, hx0, hy0, hx1, hy1, ch, mi):
+    """octagon-section frustum: bottom z0 (half sizes hx0, hy0) to top z1 (hx1, hy1), corners chamfered by ch x the smaller half size"""
+    def ring(z, hx, hy):
+        c = ch * min(hx, hy)
+        pts = [(hx, hy - c), (hx - c, hy), (-hx + c, hy), (-hx, hy - c), (-hx, -hy + c), (-hx + c, -hy), (hx - c, -hy), (hx, -hy + c)]
+        return [bm_.verts.new((cx + x, cy + y, z)) for x, y in pts]
+    b_ = ring(z0, hx0, hy0); t_ = ring(z1, hx1, hy1); fs = [bm_.faces.new(t_), bm_.faces.new(b_)]
+    for i in range(8):
+        fs.append(bm_.faces.new((b_[i], b_[(i + 1) % 8], t_[(i + 1) % 8], t_[i])))
+    bm_.normal_update(); cc_ = Vector((cx, cy, (z0 + z1) / 2))
+    for f in fs:
+        f.material_index = mi
+        if f.normal.dot(f.calc_center_median() - cc_) < 0:
+            f.normal_flip()
+    return fs
+
+
+if HOVER and SPEC["lower"] in ("drum", "short"):
+    cxh, cyh, hz, rr_ = HOVER[:4]; seg = SPEC["seg_drum"] + 4; up = Vector((0, 0, 1))
+    if SPEC["lower"] == "drum":
+        Rh = SPEC["hover_r"]
+        stack = [  # (height, r_top, r_bottom, material index)  top to bottom; the first drum starts inside the hull
+            (0.40, Rh * 0.94, Rh, 0),                       # upper drum, gunmetal (a plain round drum: the chin is a long wedge, so it is not sized from it)
+            (0.10, Rh * 1.06, Rh * 1.06, 1),                # steel collar
+            (0.12, Rh * 1.08, Rh * 1.08, 2),                # ember suspensor ring (emissive)
+            (0.10, Rh * 1.06, Rh * 1.06, 1),                # steel collar
+            (0.30, Rh * 0.92, Rh * 0.86, 3),                # lower drum, dark gunmetal
+            (0.10, Rh * 0.58, Rh * 0.52, 1)]                # steel foot cap
+    else:                                                   # A: a wide drum directly under the main body, no shaft
+        Rh = SPEC["short_r"]
+        stack = [(0.90, Rh * 0.97, Rh, 0), (0.12, Rh * 1.04, Rh * 1.04, 1), (0.16, Rh * 1.06, Rh * 1.06, 2), (0.12, Rh * 1.04, Rh * 1.04, 1),
+                 (0.85, Rh * 0.95, Rh * 0.85, 3), (0.40, Rh * 0.62, Rh * 0.52, 1)]
+        for a_ in (-0.5, 0.5):                              # front ember lights on the upper drum
+            n_ = Vector((math.sin(a_), -math.cos(a_), 0.0)); add_light(bml2, Vector((cxh, cyh, hz - 0.3)) + n_ * (Rh * 0.985), n_, 0.2)
     bmh_ = bmesh.new(); z_ = hz + 0.15
     for hgt, r0_, r1_, mi in stack:
         # cyl grows along +axis from p0: build downwards by starting at the bottom and pointing up
@@ -1032,12 +1071,13 @@ if HOVER:
             f.material_index = mi
         z_ -= hgt
     hov = new_obj("Suspensor", bmh_, [M_GUN, M_STEEL if SPEC["steel"] else M_GUN, M_RING, M_GUN_D]); smooth_by_angle(hov.data, 40)
-    parts.append(("Suspensor", "modelled", "-", "hover unit: stacked drums (gunmetal, steel collars, dark lower drum, steel foot) with an ember ring"))
+    parts.append(("Suspensor", "modelled", "-", ("A: wide drum stack under the main body" if SPEC["lower"] == "short" else "hover unit: stacked drums")
+                  + " (gunmetal, steel collars, dark lower drum, steel foot) with an ember ring"))
 
 
-def grille_obj(name, O, N, U, Rt, w, h):
+def grille_obj(name, O, N, U, Rt, w, h, lohi=None):
     """a dark vent plate, slightly proud, slats painted (attribute 'gril' = position along its length in slat pitches)"""
-    lo, hi = hull_range(O, N, U, Rt, w / 2, h / 2, n=7)
+    lo, hi = lohi if lohi else hull_range(O, N, U, Rt, w / 2, h / 2, n=7)
     bmg_ = bmesh.new(); solid(bmg_, octagon(w, h, 0.03), O, N, U, Rt, hi + 0.02, lo - 0.03)
     g_ = new_obj(name, bmg_, [M_GRILLE]); smooth_by_angle(g_.data, 30)
     at_ = g_.data.color_attributes.new("gril", "FLOAT_COLOR", "POINT")
@@ -1055,6 +1095,47 @@ gm_ = gnt_.nodes.new("ShaderNodeMix"); gm_.data_type = "RGBA"; gnt_.links.new(gt
 gm_.inputs["A"].default_value = (0.006, 0.006, 0.006, 1); gm_.inputs["B"].default_value = (0.05, 0.048, 0.045, 1)   # slot / slat
 gnt_.links.new(gm_.outputs["Result"], gb_.inputs["Base Color"]); gb_.inputs["Metallic"].default_value = 0.5; gb_.inputs["Roughness"].default_value = 0.55
 ngr = 0
+if HOVER and SPEC["lower"] == "block":                      # B: a brushed-steel machinery block, big side and rear grilles, ember band at its base
+    cxh, cyh, hz, rr_, hxs, hys = HOVER; hx_ = max(1.35, hxs * 1.15); hy_ = max(1.5, hys * 0.9); bh = SPEC["block_h"]
+    bmk = bmesh.new(); zt_ = hz + 0.15; zb_ = zt_ - bh
+    oct_prism(bmk, cxh, cyh, zb_, zt_, hx_, hy_, hx_, hy_, 0.28, 0)                                       # the block (steel)
+    oct_prism(bmk, cxh, cyh, zb_ - 0.17, zb_, hx_ * 1.04, hy_ * 1.03, hx_ * 1.04, hy_ * 1.03, 0.28, 1)    # ember band
+    oct_prism(bmk, cxh, cyh, zb_ - 0.6, zb_ - 0.17, hx_ * 0.66, hy_ * 0.66, hx_ * 0.8, hy_ * 0.8, 0.28, 2)  # dark foot
+    blk_ = new_obj("MachineryBlock", bmk, [M_STEEL if SPEC["steel"] else M_GUN, M_RING, M_GUN_D]); smooth_by_angle(blk_.data, 40)
+    zg = zb_ + bh * 0.45
+    for sx in (1, -1):                                       # two big grilles per side
+        for k_, dy in enumerate((-0.42, 0.42)):
+            N, U, Rt = frame_of(Vector((sx, 0, 0)), Vector((0, 0, 1)))
+            grille_obj(f"BlockGrille_{'R' if sx > 0 else 'L'}{k_}", Vector((cxh + sx * hx_, cyh + dy * hy_, zg)), N, U, Rt, hy_ * 0.62, bh * 0.42, (0.0, 0.0)); ngr += 1
+    N, U, Rt = frame_of(Vector((0, 1, 0)), Vector((0, 0, 1)))                                               # one on the rear
+    grille_obj("BlockGrille_Rear", Vector((cxh, cyh + hy_, zg)), N, U, Rt, hx_ * 0.9, bh * 0.42, (0.0, 0.0)); ngr += 1
+    for sx in (1, -1):                                       # front ember lights, low at the corners (the front stays plain)
+        add_light(bml2, Vector((cxh + sx * (hx_ - 0.45), cyh - hy_, zb_ + 0.35)), Vector((0, -1, 0)), 0.2)
+    parts.append(("MachineryBlock", "modelled", "-", "B: brushed-steel machinery block under the body, 5 big grilles (sides, rear), ember band at its base, dark foot"))
+if HOVER and SPEC["lower"] == "pods":                       # C: four squared armoured suspensor pods set out from the hull on steel struts
+    cxh, cyh, hz, rr_, hxs, hys = HOVER; pw, pd, ph = SPEC["pod_size"]
+    bmp_ = bmesh.new(); zt_ = hz + SPEC["pod_raise"]; zb_ = zt_ - ph       # pods sit beside the body's lower edge, not under it (hung below they read as legs)
+    xs_ = hxs + 0.4 + pw / 2
+    for sx in (1, -1):
+        for k_, py in enumerate((cyh - hys * 0.72, cyh + hys * 1.2)):     # in front of and behind the guns, clear of the figure-8s
+            px = cxh + sx * xs_
+            oct_prism(bmp_, px, py, zb_ + 0.45, zt_ - 0.2, pw / 2 * 0.92, pd / 2 * 0.92, pw / 2, pd / 2, 0.22, 0)           # armour shell
+            oct_prism(bmp_, px, py, zt_ - 0.2, zt_, pw / 2 * 0.98, pd / 2 * 0.98, pw / 2 * 0.86, pd / 2 * 0.86, 0.22, 1)   # steel cap
+            oct_prism(bmp_, px, py, zb_ + 0.3, zb_ + 0.45, pw / 2 * 0.98, pd / 2 * 0.98, pw / 2 * 0.98, pd / 2 * 0.98, 0.22, 2)  # ember band
+            oct_prism(bmp_, px, py, zb_, zb_ + 0.3, pw / 2 * 0.7, pd / 2 * 0.7, pw / 2 * 0.86, pd / 2 * 0.86, 0.22, 3)        # dark foot
+            # strut: a steel bar from the pod's inner face into the hull, just above the cut
+            xi = px - sx * pw / 2; xo = cxh + sx * max(0.3, hxs - 0.6)            # into the hull above the cut, so it is attached
+            ys_ = min(max(py, cyh - hys * 0.7), cyh + hys * 0.7)    # the strut meets the pod where the hull is (rear pods stand behind the hull)
+            x0, x1 = sorted((xi, xo)); oct_prism(bmp_, (x0 + x1) / 2, ys_, hz + 0.05, hz + 0.5, (x1 - x0) / 2 + 0.05, 0.26, (x1 - x0) / 2 + 0.05, 0.26, 0.2, 1)
+            if k_ == 0:
+                add_light(bml2, Vector((px, py - pd / 2, zb_ + ph * 0.62)), Vector((0, -1, 0)), 0.18)      # front ember light on each front pod
+    pods_ = new_obj("SuspensorPods", bmp_, [M_GUN, M_STEEL if SPEC["steel"] else M_GUN, M_RING, M_GUN_D]); smooth_by_angle(pods_.data, 40)
+    parts.append(("SuspensorPods", "modelled", "-", "C: four squared armoured pods on steel struts, steel caps, ember bands, dark feet"))
+if len(bml2.verts):
+    ll_ = new_obj("LowerLights", bml2, [M_STEEL if SPEC["steel"] else M_GUN, M_BLUE]); smooth_by_angle(ll_.data, 40)
+    parts.append(("LowerLights", "modelled", "-", "front ember lights on the lower component"))
+else:
+    bml2.free()
 if SPEC.get("crest_grilles"):                                 # crest side band only: a row per side, none on the top or the front
     bfaces = [p_ for p_ in hme.polygons if hpid.data[p_.index].value in band]
     yr_ = []

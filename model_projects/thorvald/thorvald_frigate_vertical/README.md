@@ -1,4 +1,4 @@
-# Thorvald frigate, vertical concept: model v7.6 (smooth panelled body, steel tiles; suspensor, vents, painted texture, 2026-12-03)
+# Thorvald frigate, vertical concept: model v7.6 + lower-body variants A/B/C (v7.7, choice pending, 2026-12-04)
 
 A tall, upright frigate built from the owner's vertical concept (`01_input/concept_vertical_clean.png`, the five-view sheet
 with antennas, domes and hatches removed) and parts of the vanilla frigates. **Not rigged, not exported to HMD, nothing
@@ -23,6 +23,22 @@ installed**; no game or mod data was changed. Status: designed / built / not tes
 Size 5.28 × 6.37 × 9.84 m (W × L × H; v7.5: 4.96 × 6.47 × 9.84, the bands' radial step is gone so the body carries the figure-8s a little further out; the suspensor replaces the pointed chin; v7.4: 4.95 × 6.47 × 10.11; v7.3: 5.20 × 6.47 × 10.67, the crest facet cut takes 0.56 m off the top; v7.2: 5.45 × 6.57 × 10.66) at in-game size; about 5,060 triangles (v7.5: 5,741; v7.4: 5,751; v7.3: 3,482-3,930 because its seam bevels had collapsed; v7.2: 5,460; v7.1: 5,746; v7.0: 5,257); 1 material; 3 textures (1024 px). (v6: 5.48 × 6.36 × 10.92 m, 4,346 tris;
 the height difference is v6's chin cone, removed in v7; the hull itself is unchanged in outline.)
 For comparison: Monument 7.4 × 9.7 × 11.0 m, Folder Relay 6.3 × 6.3 × 10.8 m.
+
+## v7.7 lower-body variants (2026-12-04; choice pending, main files stay v7.6)
+
+The narrow lower body with the drum on its end reads as a pogo stick. Three variants, identical above the guns (crest, sigil, crest vents, guns and
+breeches, body panelling, rear grille and lights); each cuts the hull at z 3.45 m (where the main body starts) and replaces what was below. SPEC `lower`,
+specs `08_scripts/specs/v7_7_{short,block,pods}.json`, builds and bakes in `03_blender/v7_7/<variant>/`, previews `02_progress_photos/29_v7_7/`,
+sheets `02_progress_photos/39_sheets_v7_7/` (v7.6, A, B, C side by side).
+
+| Variant | What | Height | Tris |
+|---|---|---|---|
+| A short stem | a wide drum stack (radius 1.7 m, 2.5 m tall: gunmetal drum, steel collars, ember ring, dark lower drum, steel foot) directly under the main body; two front ember lights on the upper drum | 9.07 m | ~4,690 |
+| B machinery block | a brushed-steel block (chamfered, sized from the body's underside), two big grilles per side and one on the rear, an ember band at its base and a dark foot; two front ember lights low at its corners; the front face stays plain | 8.92 m | ~4,330 |
+| C side pods | four squared armoured pods (gunmetal shell, steel cap, ember band, dark foot) on steel struts, set out from the hull in front of and behind the guns, beside the body's lower edge; front ember lights on the front pods | 8.12 m | ~4,700 |
+
+v7.6 is 9.84 m: removing the shaft costs height in every variant; C most, because its pods sit beside the body rather than under it (hung lower they
+read as legs). All three move the front steel-tile row up to z 3.75 m (just above the cut) and drop the two flank tiles (they sat on the removed lower body).
 
 ## v7.6 (2026-12-03; body below the crest only)
 
