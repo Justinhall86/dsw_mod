@@ -10,6 +10,10 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-04: owner kept v7.6 (no lower-body variant chosen)
+
+- HANDOFF row updated. Main files were already v7.6; A/B/C stay in `03_blender/v7_7/` for reference.
+
 ## 2026-12-04: vertical Thorvald frigate v7.7 lower-body variants (nothing installed)
 
 - `42_build_v7.py`: SPEC `lower` (drum = v7.6 | short | block | pods), front lights on the lower component, `oct_prism` / `add_light` helpers, `grille_obj(lohi=)`. Specs `v7_7_{short,block,pods}.json`; builds and bakes in `03_blender/v7_7/`. Main files unchanged (v7.6). `73_closeup.py --more`, new `74_grid_sheet.py`. Sheets `02_progress_photos/39_sheets_v7_7/`. HANDOFF row added (choice pending).
