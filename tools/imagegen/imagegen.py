@@ -393,7 +393,7 @@ def run_one(key, model, prompt, refs, params, outdir, stem, command, drop_unsupp
     note_observed(model, cost / max(len(paths), 1) if cost is not None else None)
     log_cost({"timestamp": stamp, "command": command, "model": model, "images": len(paths), "cost_usd": cost,
               "seconds": resp["_seconds"], "prompt": prompt[:200], "references": ";".join(side["references"]),
-              "params": json.dumps(send), "files": ";".join(str(p.relative_to(OUT)) for p in paths)})
+              "params": json.dumps(send), "files": ";".join(os.path.relpath(p, OUT) for p in paths)})
     return paths, cost
 
 

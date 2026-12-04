@@ -1,0 +1,46 @@
+{
+  "timestamp": "2026-12-04T18:56:35+00:00",
+  "command": "gen",
+  "model": "meta/muse-image",
+  "prompt": "Edit the attached render of a game ship: break up the large plain dark gunmetal body into a few distinct armour panels with lighter brushed-steel trim strips, inset hatches and small mechanical details (vents, bolts, conduits), so it looks as interesting up close as a polished RTS unit. Keep the exact silhouette, proportions, camera angle and plain grey background. Keep the oxblood-red crest top with its copper hammer emblem, the copper band around the crest, the two twin-barrel guns in figure-8 housings, the dark gunmetal body and the glowing orange ring at the bottom. No face, window or port on the front. Stylised hand-painted RTS game art style, like Dune: Spice Wars.",
+  "params_sent": {
+    "output_format": "png"
+  },
+  "params_not_sent": [],
+  "references": [
+    "ref_side.png"
+  ],
+  "cost_usd": 0.01,
+  "usage": {
+    "prompt_tokens": 170,
+    "completion_tokens": 1252,
+    "total_tokens": 1422,
+    "cost": 0.01,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.01,
+      "upstream_inference_prompt_cost": 0,
+      "upstream_inference_completions_cost": 0.01
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 1252
+    }
+  },
+  "seconds": 31.1,
+  "files": [
+    "p2_side_0.png"
+  ],
+  "response": {
+    "created": 1796410594,
+    "images": [
+      {
+        "b64_json": "<2404456 chars>",
+        "media_type": "image/png"
+      }
+    ]
+  }
+}

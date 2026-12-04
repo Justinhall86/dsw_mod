@@ -1,0 +1,46 @@
+{
+  "timestamp": "2026-12-04T18:55:49+00:00",
+  "command": "gen",
+  "model": "meta/muse-image",
+  "prompt": "Edit the attached render of a game ship: paint hand-painted texture detail over it like a polished real-time strategy game model: clear panel shapes on the dark body, worn bright metal edges, light scratches, subtle grime, a few small stencil markings and warning stripes. Keep the exact silhouette, proportions, camera angle and plain grey background. Keep the oxblood-red crest top with its copper hammer emblem, the copper band around the crest, the two twin-barrel guns in figure-8 housings, the dark gunmetal body and the glowing orange ring at the bottom. No face, window or port on the front. Stylised hand-painted RTS game art style, like Dune: Spice Wars.",
+  "params_sent": {
+    "output_format": "png"
+  },
+  "params_not_sent": [],
+  "references": [
+    "ref_side.png"
+  ],
+  "cost_usd": 0.01,
+  "usage": {
+    "prompt_tokens": 166,
+    "completion_tokens": 1183,
+    "total_tokens": 1349,
+    "cost": 0.01,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.01,
+      "upstream_inference_prompt_cost": 0,
+      "upstream_inference_completions_cost": 0.01
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 1183
+    }
+  },
+  "seconds": 18.8,
+  "files": [
+    "p1_side_0.png"
+  ],
+  "response": {
+    "created": 1796410548,
+    "images": [
+      {
+        "b64_json": "<2355608 chars>",
+        "media_type": "image/png"
+      }
+    ]
+  }
+}
