@@ -1,0 +1,113 @@
+{
+ "size_xyz_m": [
+  5.44,
+  6.07,
+  10.78
+ ],
+ "tris": 5480,
+ "objects": 16,
+ "parts": [
+  [
+   "Housing_0_R",
+   "Monument",
+   5,
+   "cannon housing ring"
+  ],
+  [
+   "HousingCap_0_R",
+   "Monument",
+   7,
+   "housing cap"
+  ],
+  [
+   "Cannon_0_R",
+   "Overlord",
+   3,
+   "twin cannon barrel"
+  ],
+  [
+   "Housing_0_L",
+   "Monument",
+   5,
+   "cannon housing ring"
+  ],
+  [
+   "HousingCap_0_L",
+   "Monument",
+   7,
+   "housing cap"
+  ],
+  [
+   "Cannon_0_L",
+   "Overlord",
+   2,
+   "twin cannon barrel"
+  ],
+  [
+   "Housing_1_R",
+   "Monument",
+   5,
+   "cannon housing ring"
+  ],
+  [
+   "HousingCap_1_R",
+   "Monument",
+   7,
+   "housing cap"
+  ],
+  [
+   "Cannon_1_R",
+   "Overlord",
+   2,
+   "twin cannon barrel"
+  ],
+  [
+   "Housing_1_L",
+   "Monument",
+   5,
+   "cannon housing ring"
+  ],
+  [
+   "HousingCap_1_L",
+   "Monument",
+   7,
+   "housing cap"
+  ],
+  [
+   "Cannon_1_L",
+   "Overlord",
+   4,
+   "twin cannon barrel"
+  ],
+  [
+   "Hull (front panel)",
+   "concept",
+   "front view, projected",
+   "glowing panel + emblem painted where the concept has them"
+  ],
+  [
+   "Hull (plating)",
+   "Kraken",
+   "albedo/normal, box-projected at low strength",
+   "panel-line detail on the hull"
+  ],
+  [
+   "Light_0_R",
+   "Overlord",
+   9,
+   "blue light plate"
+  ],
+  [
+   "Light_0_L",
+   "Overlord",
+   9,
+   "blue light plate"
+  ],
+  [
+   "Chin",
+   "Monument",
+   3,
+   "tapering chin tip"
+  ]
+ ]
+}

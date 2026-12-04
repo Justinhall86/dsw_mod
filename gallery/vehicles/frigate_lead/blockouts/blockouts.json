@@ -1,0 +1,45 @@
+{
+ "A": {
+  "ratio": 1.6,
+  "target_L": 13.39,
+  "target_W": 8.37,
+  "L": 13.39,
+  "W": 8.37,
+  "H": 4.95,
+  "ratio_actual": 1.6,
+  "tris": 5650
+ },
+ "B": {
+  "ratio": 2.0,
+  "target_L": 14.97,
+  "target_W": 7.48,
+  "L": 14.97,
+  "W": 7.48,
+  "H": 4.71,
+  "ratio_actual": 2.0,
+  "tris": 5650
+ },
+ "A2": {
+  "ratio": 1.6,
+  "target_L": 13.39,
+  "target_W": 8.37,
+  "L": 13.39,
+  "W": 8.37,
+  "H": 3.69,
+  "ratio_actual": 1.6,
+  "tris": 5458,
+  "note": "revised A (2026-11-30), blockout_v2.py"
+ },
+ "A3": {
+  "target_L": 13.39,
+  "target_W": 10.0,
+  "body_W": 8.37,
+  "hull_lift": 0.6,
+  "L": 13.39,
+  "W": 10.0,
+  "H": 4.29,
+  "ratio_actual": 1.339,
+  "tris": 5458,
+  "note": "widened revised A (2026-12-01): extra width only in the wings, hull top +0.6 m"
+ }
+}

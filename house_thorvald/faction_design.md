@@ -14,11 +14,11 @@ Lines marked *(inference)* are my reading, not checked in the data or the game. 
 
 ## Identity
 
-- **Title:** "The Industrial Hegemon / The Mercenary Syndicate". Earl Memnon Thorvald leads: grey-streaked black hair and beard, a long black high-collared coat, a cane, a gear emblem on the chest and an arm patch.
+- **Title:** "The Industrial Hegemon / The Mercenary Syndicate". Earl Memnon Thorvald leads: grey-streaked black hair and beard, a long black high-collared coat, a cane, the house emblem (the hammer sigil) on the chest and an arm patch.
 - **Theme:** an economic power that buys its wars. The buying is expressed through mercenaries (Sworn Swords, contract operations, the Mercenary rung of the CHOAM ladder, Hammer of Wealth's mercenary upkeep cut); the regular army pays Manpower like any house, because the "Solari instead of Manpower" rule was dropped on 2026-11-12. CHOAM shares turn wealth into military, economic and political strength.
 - **Canon base ([lore.md](lore.md)):** a House Major from Ipyr that mines the Ipyrian Asteroid Belt and smelts warship alloys in Heighforge, an orbital refinery the size of a moon. Motto "The hammer of wealth". "Industrial Hegemon" is canon in spirit; "Mercenary Syndicate" is our layer.
 - **Politics (corrected 2026-11-09):** Memnon is an enemy of the Emperor, not secretly against the Landsraad. His sister Firenza was discarded by the Court. The faction plays the Landsraad game in public while working against whoever is winning, and against the Crown.
-- **Look:** polished charcoal or gunmetal, bold copper trim, oxblood accents, gear-and-star emblem. See "Look" below for an open colour question.
+- **Look:** polished charcoal or gunmetal, bold copper trim, oxblood accents, the hammer sigil as house emblem (`images/thorvald_sigil.webp`; it replaced the gear-and-star on 2026-12-02, see [art_direction.md](art_direction.md)). See "Look" below for an open colour question.
 
 ## What exists today
 
@@ -210,7 +210,7 @@ Decided: Thorvald was added as an extra faction (Ginaz loaded as the ninth; the 
 
 ## Look
 
-Repo `CLAUDE.md` rule: polished charcoal or gunmetal, bold copper trim, oxblood accents, no rust, no bone patches; copper must read at RTS zoom. Two older sources disagree: the concept screen's emblem is a rust-red gear, and the lore brief's swatch for the house is industrial orange. Both should be treated as source art, not the current rule. Check the final colour against vanilla factions so players can tell them apart on the map. The gear-and-star decal is independent of everything else and can be done in parallel; the main-base and Indoctrination Center recolours wait on files from the game pak.
+Repo `CLAUDE.md` rule: polished charcoal or gunmetal, bold copper trim, oxblood accents, no rust, no bone patches; copper must read at RTS zoom. Two older sources disagree: the concept screen's emblem is a rust-red gear (the emblem is now the hammer sigil), and the lore brief's swatch for the house is industrial orange. Both should be treated as source art, not the current rule. Check the final colour against vanilla factions so players can tell them apart on the map. The hammer-sigil decal (vector: `thorvald_frigate_vertical/08_scripts/46_sigil.py`) is independent of everything else and can be done in parallel; the main-base and Indoctrination Center recolours wait on files from the game pak.
 
 ## Lore fit
 

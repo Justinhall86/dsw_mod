@@ -18,6 +18,9 @@ Unit progress photos, variants and turntables stay in the unit's own `02_progres
 | `helmets_and_heads/karlin_helmet_compare/` | Karlin helmet H1 vs H2 vs H2f4 and per-part galleries | `compare_helmets.png` |
 | `parts_by_unit/vanilla_unit_parts_sheets/` | Every part of each vanilla unit with its id (torso, pauldrons, arms, legs, collars, belts): Commando, Duncan, Gurney, Raider, Marauder, Militia, Feydakin, Ranger, Warden, House Guard, Imperial Trooper, Aramsham, Mercenary, Otheym, Bannerjee, Free Company, Heavy Weapon | `<Unit>_parts.png` |
 | `vehicles/` | Frigate donor/hull/wreck surveys (every donor ship), Ravager vanilla/recolour views | `frigate_donor_survey/` |
+| `vehicles/frigate_reference/` | Every faction frigate + the Thorvald cruiser at one scale: 3/4, top, RTS thumbnail, top-down lineup, data table (2026-11-28) | `00_LINEUP_top.png`, `README.md` |
+| `vehicles/frigate_lead/` | Lead Thorvald frigate blockouts vs the 7 vanilla frigates: silhouette, grey-value and game-camera lineups. First pass A/B (2026-11-29), second pass revised A (2026-11-30), third pass widened A (2026-12-01); rig-29 check | `09_LINEUP_silhouette_v3.png`, `RIG_CHECK.md`, `README.md` |
+| `../model_projects/thorvald/thorvald_frigate_vertical/02_progress_photos/` | Vertical Thorvald frigate (kitbash v5): donor survey (`00_donor_survey/parts_sheet.png` = every usable part of Cronos, Monument, Overlord), lineups and game-camera sheets (`30_sheets/`) | `30_sheets/05_vs_concept.jpg` |
 | `buildings/` | Building survey sheets and GIFs, starport kitbash donors, HQ outpost parts | `building_survey_sheets/survey_sheet.png` |
 | `units_current/` | Sheets of the current in-game ground units (latest palette) | `ground_units_v6_sheet.png` |
 

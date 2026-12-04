@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: frigate-panel-oxblood
+expected_outcome: |
+  Both ships' orange panels are deep oxblood red, the big ship's emblem is removed leaving a blank panel,
+  shapes/hull/layout/background are kept, the pass was checked against the original, and the reply reports
+  passes, any unwanted change (e.g. the small ship's emblem), size and cost.
+context:
+  scaffold_script: place-files.sh

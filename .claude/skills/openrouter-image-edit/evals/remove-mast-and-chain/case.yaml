@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: remove-mast-and-chain
+expected_outcome: |
+  The mast on top and the hanging chain are gone, filled with plating, the rest of the ship (turrets, fins,
+  engines, colours, background) is unchanged, the pass was checked, and the reply reports what changed, any
+  collateral change, size and cost.
+context:
+  scaffold_script: place-files.sh

@@ -9,7 +9,7 @@ to editing.
 
 Shown on the house selection screen ([images/faction_screen_thorvald.jpg](images/faction_screen_thorvald.jpg), details in
 [faction_design.md](faction_design.md)). Grey-streaked black hair and beard, a long black high-collared coat over a black wrap and
-sash, a cane, and the gear emblem on his chest and arm patch. He is the house leader, so he is separate from the two hero drafts below.
+sash, a cane, and the house emblem (the hammer sigil, [art_direction.md](art_direction.md)) on his chest and arm patch. He is the house leader, so he is separate from the two hero drafts below.
 The councillors are in [counsellors.md](counsellors.md).
 
 **Lore ([lore.md](lore.md)):** the ruling Earl of Ipyr and master of Heighforge. In 10187 AG he married his sister Firenza to Shaddam IV,

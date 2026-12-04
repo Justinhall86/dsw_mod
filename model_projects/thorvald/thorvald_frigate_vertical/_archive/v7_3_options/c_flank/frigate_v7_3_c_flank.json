@@ -1,0 +1,71 @@
+{
+ "size_xyz_m": [
+  5.2,
+  6.47,
+  10.67
+ ],
+ "tris": 3930,
+ "emblem_place": "flank",
+ "front": "bands",
+ "objects": 6,
+ "plates": 142,
+ "copper_plates": [
+  0,
+  1
+ ],
+ "colours": {
+  "copper_0xB26E3C_linear": [
+   0.4452,
+   0.1559,
+   0.0452
+  ],
+  "gunmetal_0x2B2721_linear": [
+   0.0242,
+   0.0203,
+   0.0152
+  ],
+  "gunmetal_0x23201C_linear": [
+   0.0168,
+   0.0144,
+   0.0116
+  ]
+ },
+ "parts": [
+  [
+   "Cannon8_R",
+   "modelled",
+   "-",
+   "figure-8 housing (bronze rim, oxblood recess), 2 breech drums, 2 short barrels"
+  ],
+  [
+   "Cannon8_L",
+   "modelled",
+   "-",
+   "mirror of Cannon8_R"
+  ],
+  [
+   "Lights",
+   "modelled",
+   "-",
+   "round ember lenses in gunmetal rims (replace the Overlord light plates)"
+  ],
+  [
+   "Hull",
+   "concept",
+   "side + front silhouettes",
+   "142 plates, copper plates [0, 1], soft bevels on seams only"
+  ],
+  [
+   "FlankPlaques",
+   "modelled",
+   "-",
+   "two small bright-copper plaques behind the figure-8s"
+  ],
+  [
+   "Emblem",
+   "modelled",
+   "-",
+   "two small dark hammer sigils on the plaques"
+  ]
+ ]
+}

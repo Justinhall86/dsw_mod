@@ -1,0 +1,32 @@
+{
+ "closest": {
+  "zoom": 0.0,
+  "dist": 70.0,
+  "pitch": 22.5,
+  "tile": [
+   218,
+   170
+  ],
+  "px_per_m": 13.36
+ },
+ "default": {
+  "zoom": 0.6,
+  "dist": 154.0,
+  "pitch": 46.4,
+  "tile": [
+   120,
+   90
+  ],
+  "px_per_m": 6.07
+ },
+ "farthest": {
+  "zoom": 1.0,
+  "dist": 210.0,
+  "pitch": 55.0,
+  "tile": [
+   96,
+   72
+  ],
+  "px_per_m": 4.45
+ }
+}

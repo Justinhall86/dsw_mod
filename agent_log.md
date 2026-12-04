@@ -10,6 +10,107 @@ anything listed; remove your line when you finish. Rules: CLAUDE.md "Several ses
 - 2026-11-16: Council/treaty experiments: A1, A2, Smear, B1, B2 are INSTALLED and waiting for the owner's game test. Do not revert the `Th_*Test` / `Th_Walkout` / `Th_Smear` rows or rebuild the pak without reading `model_projects/thorvald/thorvald_council_treaty_tests/README.md`. Condottieri + Tribute are installed too. Session "council-treaty".
 - 2026-11-21: of the test drones only `TH_Drone3` (Spotter) is still in `mod_files/data.cdb` (others removed 2026-11-21; the installed pak still has all five). Read `model_projects/thorvald/thorvald_drones/README.md` before rebuilding or reverting. Session "council-treaty".
 
+## 2026-12-04: owner kept v7.6 (no lower-body variant chosen)
+
+- HANDOFF row updated. Main files were already v7.6; A/B/C stay in `03_blender/v7_7/` for reference.
+
+## 2026-12-04: vertical Thorvald frigate v7.7 lower-body variants (nothing installed)
+
+- `42_build_v7.py`: SPEC `lower` (drum = v7.6 | short | block | pods), front lights on the lower component, `oct_prism` / `add_light` helpers, `grille_obj(lohi=)`. Specs `v7_7_{short,block,pods}.json`; builds and bakes in `03_blender/v7_7/`. Main files unchanged (v7.6). `73_closeup.py --more`, new `74_grid_sheet.py`. Sheets `02_progress_photos/39_sheets_v7_7/`. HANDOFF row added (choice pending).
+
+## 2026-12-03: vertical Thorvald frigate v7.6 (nothing installed)
+
+- `42_build_v7.py`: `front: panels` (default): no band cuts/flare/lips; larger body plates (crest keeps its own plates, none cross); two painted horizontal seams; five brushed-steel inset tiles with dark borders. `specs/v7_5.json` = `front: bands`. Main files = v7.6; v7.5 bake archived in `_archive/v7_5_baked/`. Sheets `02_progress_photos/38_sheets_v7_6/` (v7.5 beside v7.6). HANDOFF row added; `RIG15_PLAN.md` sizes updated.
+
+## 2026-12-03: vertical Thorvald frigate v7.5 (nothing installed)
+
+- `42_build_v7.py`: suspensor drum stack (chin cut, ember ring), crest-side and stern vent grilles (slats painted via a `gril` attribute), stern ember lights, brushed steel (breeches, collars, rims), shallow solid muzzles, a hand-painted shader layer on every non-glowing material (height/facing fade, mottle, bevel+AO edge wear and seams, low grime), fewer segments to hold the budget. `specs/v7_4.json` switches all of it off. `50_bake.py`: 128 samples for the albedo. New `73_closeup.py` (close-up next to vanilla frigates). Main files = v7.5; v7.4 bake archived in `_archive/v7_4_baked/`. Sheets `02_progress_photos/37_sheets_v7_5/`. HANDOFF row added.
+
+## 2026-12-03: vertical Thorvald frigate v7.4 (nothing installed)
+
+- `42_build_v7.py`: `emblem_place: inlay` (default; a central crest facet is cut flat on the full-resolution hull and the copper sigil sits flush in it), `band_flatten` (straight-sided bands). Bevel fix: band cuts left tiny edges, so the global overlap clamp collapsed every seam bevel and the cleanup dropped the custom normals (v7.3 shipped like that); now verts near a cut are snapped and merged, normals rebuilt after cleanup (weighted normals), and the build stops if custom normals are lost. Main files = v7.4 (`03_blender/frigate_v7_4.blend`, baked set, FBX). v7.3 options moved to `_archive/v7_3_options/`; their specs now say `band_flatten 0` (rebuilds are approximate: they would get the bevel fix). Sheets `02_progress_photos/36_sheets_v7_4/`. HANDOFF row added; `RIG15_PLAN.md` updated to v7.4.
+
+## 2026-12-03: vertical Thorvald frigate v7.3, emblem docs, rig-15 plan (nothing installed)
+
+- `thorvald_frigate_vertical/08_scripts/42_build_v7.py`: B (dark crest) is the default; `front: bands` (stacked armour bands cut into the hull, no face panel), `crest_trim`, matte oxblood, ember lights, `emblem_place` top/badge/flank/none. Options built and baked in `03_blender/v7_3/<option>/`; main files (`Thorvald_FrigateV_baked.blend`, `04_textures/`, `05_fbx_export/`) = option a until the owner picks. Old outputs archived (`_archive/v7_2_A_baked/`; `variant_B_dark_crest/` moved to `_archive/v7_2_B_dark_crest/`). Specs `v7_0.json`, `v7_2_A.json`, `v7_2_B_dark_crest.json` rebuild the older versions (approximately: shader details changed). Sheets `02_progress_photos/35_sheets_v7_3/`. `61_sheets.py --var` for any number of options.
+- `house_thorvald/`: the last gear-and-star mentions point to the hammer sigil (`units.md`, `heroes.md`, `faction_design.md`, `counsellors.md`, `image_index.md`).
+- `thorvald_frigate_vertical/RIG15_PLAN.md`: report on putting the model in the game on the Kraken rig 15 (steps, cdb changes, switching back). Report only.
+- HANDOFF: two rows (B chosen; front bands instead of a face emblem).
+
+## 2026-12-02: vertical Thorvald frigate v7.2 + canon emblem change (nothing installed)
+
+- `house_thorvald/art_direction.md`: the hammer sigil (`images/thorvald_sigil.webp`) is the canon emblem, the gear-and-star is superseded (owner). `image_index.md`: row for the sigil. Other docs (`units.md`, `heroes.md`, `faction_design.md`, the banner row) still mention gear-and-star.
+- `thorvald_frigate_vertical`: `46_sigil.py` (vector sigil, styles full/simple/plain, game-zoom check); `42_build_v7.py`: flat house-copper face with the hammer painted on and grey accent lines (no glow), `crest_style`/`trim` for variant B (oxblood crest, bright copper band and trim). Main files = A (copper crest); B in `03_blender/variant_B_dark_crest/`. v7.1 bake archived in `_archive/v7_1_baked/`. `50_bake.py` optional variant output folder; `61_sheets.py --b` for a second ship. Sheets `02_progress_photos/34_sheets_v7_2/`. HANDOFF row added. shapely installed in the scratch Blender venv (not a repo dependency).
+
+## 2026-12-02: vertical Thorvald frigate v7.1 (nothing installed)
+
+- `42_build_v7.py`: SPEC `palette` (v7.1: copper-bronze #BF8A50 picked by eye, ember #E87024 and oxblood #652929 reused from the Thorvald infantry and ship palettes), `emblem` (canon gear-and-star from `house_thorvald/art_direction.md`; the three-triangle mark dropped), short stubby barrels. `specs/v7_0.json` rebuilds v7.0. Build `03_blender/frigate_v7_1.blend`; baked set and FBX replaced (v7.0's archived in `_archive/v7_0_baked/`). Sheets `02_progress_photos/33_sheets_v7_1/`. HANDOFF row added.
+
+## 2026-12-02: vertical Thorvald frigate v7, surface pass (nothing installed; no game or mod data touched)
+
+- New builder `thorvald_frigate_vertical/08_scripts/42_build_v7.py` (v6's `40_build.py` unchanged): same hull outline; plates with soft bevels on seams only; modelled recessed copper glass panel in a gunmetal frame, emblem as geometry; figure-8 cannon housings with clean barrels; round blue lenses; spindly lower parts and all vanilla parts removed. Colours: faction colour 0xB26E3C (data.cdb `Thorvald` `color`), gunmetal from `house_thorvald/art_direction.md`. 5,257 tris, 5.45 x 6.57 x 10.66 m.
+- Checks added: `70_diag_shading.py` (why v6 looked crumpled: baked normal map), `71_plate_map.py`, `72_silhouette_diff.py`.
+- `50_bake.py` fix: emissive mask had an unset Math input (0.5), so glow followed the colour's luminance. Re-baking v6 would now give it a stronger teal glow.
+- Baked set and FBX replaced; v6's archived in `thorvald_frigate_vertical/_archive/v6_baked/`. Sheets `02_progress_photos/32_sheets_v7/`. HANDOFF row added.
+
+## 2026-12-02: vertical Thorvald frigate v6 (nothing installed)
+
+- `thorvald_frigate_vertical` v6: raised plates with lighter rims (convex facets inset; panel kept clear), crest overhang (rear top sheared back/up), Overlord #11 side backplates behind the "8" housings, Cronos #8 chin rib, tighter UV packing. 4,346 tris, 5.48 x 6.36 x 10.92 m. Baked set and FBX replaced (`Thorvald_FrigateV_baked.blend`, `05_fbx_export/Thorvald_FrigateV.fbx`); v5 sheets kept in `30_sheets/`, v6 in `31_sheets_v6/`.
+- Bugs fixed on the way: rib per-axis scale, inset on concave n-gons (spikes), rim marking (BMesh refs invalidated by adding a layer).
+
+## 2026-12-02: vertical Thorvald frigate, kitbash model v5 (nothing installed; no game or mod data touched)
+
+- New `model_projects/thorvald/thorvald_frigate_vertical/` (README is the index, with the parts list and next steps). Hull shaped from the concept's side and front silhouettes (visual hull, chamfered, smoothed, flat facets); parts: Monument rings, caps and chin cone, Overlord barrels and light plates (red -> blue), Kraken plating (box-projected); panel and emblem projected from the concept. All repainted dark neutral + teal/blue accents.
+- Baked to one mesh, one material, 1024 px Albedo / MetallicGlossAOEmiss / Normal; 3,960 tris; 5.49 x 6.06 x 10.79 m. `.blend` (packed) and unrigged `.fbx`. Sheets in `02_progress_photos/30_sheets/`.
+- `gallery/vehicles/frigate_lead/scripts/10_render.py` gained `--blend KEY=path.blend` (and centres a single ship in row 2); existing runs unchanged.
+- Decision row in `thorvald_frigate/HANDOFF.md`. Not rigged (Kraken rig 15 is the plan).
+
+## 2026-12-02: imagegen control options (no game or mod files touched)
+
+- `gen`/`compare`: --dry-run, --max-cost, --keep, --prompt-append, -o, --timeout; `gen`: --name, --copy-to, --check, --skip-unsupported, --json. `models`: --refs, --max-price, --sort price, --json. Shared cost estimate (resolution-tier aware) in imagegen.py.
+- `task`: run --dry-run/--prompt-append/--keep/--no-check (diff check now automatic), check --crop/--views, record --verdicts-file/--finish/--copy-to, finish --copy-to/--cols, status --json, new `task caps` (logged, reopens a cap-stopped run) and `task list`.
+- check_edit.py: --crop, --views N (per-view % changed), --width, --json. Docs: tools/imagegen/README.md ("Control options", Auto mode), skill SKILL.md. Tested free paths + one $0.01 gen call.
+
+## 2026-12-02: imagegen auto mode (`imagegen.py task ...`) (no game or mod files touched)
+
+- New `tools/imagegen/autotask.py` + `task` subcommand (run, check, record, status, finish, stop); existing commands unchanged. Task files in `tools/imagegen/tasks/` (first: `restore_emblem.yaml`). Procedure in `tools/imagegen/README.md` ("Auto mode"); pointers in CLAUDE.md and the openrouter-image-edit skill. Requirements: + pyyaml.
+- Hard caps enforced before each call (worst-case estimate from the live price list and the highest cost seen); verdict required before the next attempt; ladder switch after 2 fails per model; chain memory in `output/chains.json`.
+- Live test `restore_emblem`: 1 attempt (Muse), accepted, $0.01; run folder `tools/imagegen/output/tasks/restore_emblem/20261202-054327/` (git-ignored). The taste remark on attempt 1 was moved by hand from its note into `taste_flags` (logged in the ledger's events). Offline self-tests (cap stop, ladder switch, verdict guards) in `output/tasks/_selftest/`.
+
+## 2026-12-02: skill `openrouter-image-edit` (no game or mod files touched)
+
+- New `.claude/skills/openrouter-image-edit/`: SKILL.md (key/network setup, edit-prompt template, run, check, targeted follow-up, deliver, compare), `scripts/check_edit.py` (before/after stack, red diff overlay, before/after crops of changed regions, report.json; always against the original), `references/lessons.md` (API facts, Muse behaviour and limits, the frigate-candidate sheet edit case, prices). Listed in CLAUDE.md's Skills section.
+- Also this day: the Thorvald frigate candidate concept sheet (5 views) edited for the owner (antennas, domes, hatches removed; 2 Muse passes, $0.02). Output in git-ignored `tools/imagegen/output/2026-12-02/`.
+
+## 2026-12-02: tools/imagegen, OpenRouter image generation CLI (no game or mod files touched)
+
+- New `tools/imagegen/` (`imagegen.py`, README, requirements, `.gitignore` for `.env` and `output/`; the test image `test_inputs/teal_panel_test.png` is local only, caught by the root `*test*.*` ignore rule). Commands `gen`, `models`, `compare`; default model `meta/muse-image`.
+- The OpenRouter key was saved by the owner as a network secret for `openrouter.ai` on the cloud environment (the proxy injects it). It is not in the repo.
+- Tests on 2026-12-02: text-to-image $0.01, edit with reference $0.01, compare Muse + FLUX 3 Image Klein $0.018 (total $0.038). Error paths checked without spending.
+
+## 2026-12-01: lead frigate A widened to 10 m (read-only; nothing installed)
+
+- Widened A (`gallery/vehicles/frigate_lead/scripts/03_build_widened.py`, `blockouts/Thorvald_Lead_A3.blend/.fbx`): 13.39 × 10.0 × 4.29 m; all extra width in the wings, hull top +0.6 m. `blockout_v2.build_v2` gained `body_W` and `hull_lift` (defaults reproduce revised A). Same tests re-run: sheets `09`–`12`.
+- Decision row added to `model_projects/thorvald/thorvald_frigate/HANDOFF.md`. No game, cdb, pak or model files touched.
+
+## 2026-11-30: lead frigate A chosen and revised; rig 29 check (read-only; nothing installed)
+
+- Owner chose A over B. Revised A (`gallery/vehicles/frigate_lead/scripts/blockout_v2.py`, `blockouts/Thorvald_Lead_A2.blend/.fbx`): wing-like sponsons, two stubby barrels per side, nose-top panel only (#A0A0A0), fins flattened to 72°; same 112 m² footprint. Same tests re-run: sheets `05`–`08` in that folder. `10_render.py` and `20_sheets.py` take `--set/--tq` and `--v2`; the first-pass outputs are unchanged.
+- Rig check `gallery/vehicles/frigate_lead/RIG_CHECK.md`: rig 29 = B_ROOT + B_Body; clips only bob B_Body; its Death clip targets RIG_ROOT/RIG_Body (missing bones); no Spawn or AttackRange. Revised A can reuse it (skin to B_Body, Renegade bind, move MuzzleA–E and the reactor FX). Fallback: the Kraken rig 15 (same two bones, full clip set; needs a re-export against the Kraken bind).
+- Decision row added to `model_projects/thorvald/thorvald_frigate/HANDOFF.md`. No game, cdb, pak or model files touched.
+
+## 2026-11-29: lead frigate blockouts A/B, scale test (read-only; nothing installed)
+
+- New `gallery/vehicles/frigate_lead/` (README is the index): two blockouts of the owner's capital-ship concept (A: L = 1.6 W, 13.4 × 8.4 m; B: L = 2 W, 15.0 × 7.5 m; both 112 m² footprint, between the vanilla medians) against the 7 vanilla frigates: black silhouette and grey-value top-down lineups at one scale, game-camera thumbnails at closest/default/farthest zoom (camera constants from data.cdb; default-zoom mapping guessed), 3/4 views. Meshes: `blockouts/Thorvald_Lead_{A,B}.blend/.fbx`.
+- Decision rows added to `model_projects/thorvald/thorvald_frigate/HANDOFF.md` ("Redesign decisions (2026-11-29)"): lead design chosen, gold eagle rejected, colour deferred. Status: designed / blocked out / not tested in game.
+- No game, cdb, pak or model files touched; the installed Thorvald cruiser is unchanged. Undo: delete the folder, the HANDOFF subsection and the gallery index line.
+
+## 2026-11-28: frigate reference renders (read-only; nothing installed)
+
+- New `gallery/vehicles/frigate_reference/` (README is the index): the 7 vanilla faction frigates (Kraken, Overlord, Cronos, Wraith, Altar, Monument, Folder Relay) + the current Thorvald cruiser, each from its shipped HMD and textures, all at in-game size (mesh × cdb scale) with the same camera and lighting. Per-ship sheets (3/4 front, 3/4 rear, top, RTS thumbnail), top-down and 3/4 lineups, data table. Finding: no frigate has a team-colour mask; faction colour is painted into the albedo.
+- Rendered in the cloud container with bpy 5.3 + Cycles (no Blender or GPU there). Ship noses aligned by eye (see the README's caveats).
+- No game, cdb, pak or model files touched. Undo: delete that folder and its line in `gallery/README.md`.
+
 ## 2026-11-21: soldier drop operations and four drones removed; building drops researched (data only, NOT installed)
 
 - `thorvald_drones/08_scripts/20_remove_drop_ops_and_drones.py --apply`: removed all six drop operations (missions, abilities, raids, `TH_Turret_*`, `Th_Turret_Trait`) and drones Thumper, Quartermaster, Signal and Smoke-Layer (units, traits, abilities, 4 unlock lines on `Th_TestFreeArmy`). Kept the Spotter `TH_Drone3`. Rows were deleted rather than restored from old backups, so the Hammerfall removal stays. Backup `thorvald_drones/07_data_cdb/data_BEFORE_remove_drops_drones.cdb`; undo with `--revert`.

@@ -58,6 +58,9 @@ Blender, converted with the HMD toolkit, wired into `data.cdb`, packed into a pa
   `dsw-hlboot-reverse` (read the engine code in `hlboot.dat`: what a cdb attribute or effect really does, engine findings, the hlbc notes in `hlbc/`).
   `dsw-hlboot-patching` (build, register and install the patched `hlboot.dat`; `mod_files/README.md` maps data.cdb and hlboot, `mod_files/status.py` checks them before a pack).
   `dsw-custom-building` (custom building model into the game: static HMD, prefab, StructMOD, cdb path; and which buildings get a click window and how the Consignment Terminal got one).
+- `openrouter-image-edit`: edit or generate concept art through OpenRouter (`tools/imagegen`, default Meta Muse Image): key setup, edit prompts,
+  `scripts/check_edit.py` to see what each pass changed, targeted follow-up passes, model compare and costs. Lessons in its `references/lessons.md`.
+  **Auto mode** ("run this image task in auto mode"): `tools/imagegen/imagegen.py task ...`, procedure in `tools/imagegen/README.md` ("Auto mode"); task files in `tools/imagegen/tasks/`.
 
 ## Project layout
 

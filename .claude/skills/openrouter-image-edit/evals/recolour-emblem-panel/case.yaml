@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: recolour-emblem-panel
+expected_outcome: |
+  Every one of the five views has the glowing panel and emblem recoloured amber, nothing else on the sheet
+  changes noticeably, the edit was checked against the original with check_edit.py, and the reply reports the
+  passes, any unwanted change, the output size and the total cost.
+context:
+  scaffold_script: place-files.sh

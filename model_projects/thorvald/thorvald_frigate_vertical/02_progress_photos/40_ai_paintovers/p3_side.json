@@ -1,0 +1,46 @@
+{
+  "timestamp": "2026-12-04T18:57:10+00:00",
+  "command": "gen",
+  "model": "meta/muse-image",
+  "prompt": "Edit the attached render of a game ship: improve readability for a top-down strategy game camera: stronger light/dark contrast between parts, brighter worn copper trim on edges, a few small glowing orange accent lights, and a clearer hierarchy of big shapes. Keep the exact silhouette, proportions, camera angle and plain grey background. Keep the oxblood-red crest top with its copper hammer emblem, the copper band around the crest, the two twin-barrel guns in figure-8 housings, the dark gunmetal body and the glowing orange ring at the bottom. No face, window or port on the front. Stylised hand-painted RTS game art style, like Dune: Spice Wars.",
+  "params_sent": {
+    "output_format": "png"
+  },
+  "params_not_sent": [],
+  "references": [
+    "ref_side.png"
+  ],
+  "cost_usd": 0.01,
+  "usage": {
+    "prompt_tokens": 163,
+    "completion_tokens": 1112,
+    "total_tokens": 1275,
+    "cost": 0.01,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.01,
+      "upstream_inference_prompt_cost": 0,
+      "upstream_inference_completions_cost": 0.01
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 1112
+    }
+  },
+  "seconds": 19.4,
+  "files": [
+    "p3_side_0.png"
+  ],
+  "response": {
+    "created": 1796410630,
+    "images": [
+      {
+        "b64_json": "<2232332 chars>",
+        "media_type": "image/png"
+      }
+    ]
+  }
+}
